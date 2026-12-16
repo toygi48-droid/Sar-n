@@ -1,0 +1,2690 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Turbo Pist 3D - Kayıtlı Sürüm</title>
+<meta name="claude:search" content="Turbo Pist 3D is a 3D open-world driving and street-action game played in the browser. You drive a car, collect coins, hop out on foot, buy guns and fight pedestrians. It has a dark racing HUD and touch controls, and progress is saved automatically on the device. Similar to a small GTA-style sandbox.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap');
+
+:root {
+  --hud: rgba(15, 22, 34, 0.82);
+  --hud-border: rgba(255, 255, 255, 0.16);
+  --ink: #f1f5f9;
+  --btn: rgba(15, 22, 34, 0.68);
+  --acc: #e11d48;
+  --acc-glow: rgba(225, 29, 72, 0.55);
+  box-sizing: border-box;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --hud: rgba(255, 255, 255, 0.86);
+    --hud-border: rgba(15, 23, 42, 0.15);
+    --ink: #0f172a;
+    --btn: rgba(255, 255, 255, 0.65);
+    --acc: #dc2626;
+    --acc-glow: rgba(220, 38, 38, 0.4);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: #0b1120;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: 'Rajdhani', "Trebuchet MS", system-ui, sans-serif;
+  color: var(--ink);
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Üst Bilgi Paneli (HUD) */
+#hud {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: env(safe-area-inset-top, 0px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px calc(14px + env(safe-area-inset-right, 0px)) 10px calc(14px + env(safe-area-inset-left, 0px));
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pill {
+  background: var(--hud);
+  border: 1.5px solid var(--hud-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 14px;
+  padding: 6px 13px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-speed {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.85));
+  color: #fff;
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+.pill-speed #sp {
+  font-size: 22px;
+  color: #fb7185;
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.6);
+}
+
+/* Kamera & Aksiyon Butonları */
+#vw {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+#map-circle-btn {
+  position: fixed;
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  top: calc(116px + env(safe-area-inset-top, 0px));
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2.5px solid var(--hud-border);
+  background: var(--hud);
+  color: var(--ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 22px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  pointer-events: auto;
+  z-index: 3;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+#map-circle-btn:active {
+  transform: scale(0.92);
+}
+
+#map-circle-btn.open {
+  background: var(--acc);
+  color: #fff;
+  border-color: #fda4af;
+}
+
+#map-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  pointer-events: auto;
+  padding: 16px;
+}
+
+#map-modal.open {
+  display: flex;
+}
+
+#map-card {
+  width: min(360px, 92vw);
+  background: var(--hud);
+  border: 2px solid var(--hud-border);
+  border-radius: 22px;
+  padding: 14px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+#map-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid var(--hud-border);
+  background: var(--btn);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+#map-canvas-big {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  background: #0a101c;
+  border: 1.5px solid var(--hud-border);
+  display: block;
+}
+
+.vb, #kxb, #gnb, #akb {
+  height: 44px;
+  min-width: 50px;
+  border-radius: 13px;
+  border: 2px solid var(--hud-border);
+  background: var(--hud);
+  color: var(--ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-weight: 700;
+  font-size: 15px;
+  font-family: inherit;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.vb:active, #kxb:active, #gnb:active, #akb:active {
+  transform: scale(0.93);
+}
+
+.vb.on {
+  background: var(--acc);
+  border-color: #fda4af;
+  color: #fff;
+  box-shadow: 0 4px 16px var(--acc-glow);
+}
+
+#kxb, #gnb, #akb {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  z-index: 3;
+  padding: 0 15px;
+}
+
+#gnb {
+  top: calc(114px + env(safe-area-inset-top, 0px));
+}
+
+#akb {
+  top: calc(166px + env(safe-area-inset-top, 0px));
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+#akb.ready {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.45);
+}
+
+#akb.active {
+  background: var(--acc);
+  color: #fff;
+  border-color: #fda4af;
+}
+
+/* Alt Kontrol Alanı */
+#pad {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
+  z-index: 3;
+  pointer-events: none;
+}
+
+.grp {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.k, #joy {
+  pointer-events: auto;
+}
+
+.k {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2.5px solid var(--hud-border);
+  background: var(--btn);
+  color: var(--ink);
+  font: 700 18px inherit;
+  letter-spacing: 0.5px;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  touch-action: none;
+  transition: transform 0.08s ease, background-color 0.1s ease;
+}
+
+.k.on {
+  background: var(--acc);
+  border-color: #fff;
+  color: #fff;
+  transform: scale(0.92);
+  box-shadow: 0 0 20px var(--acc-glow);
+}
+
+.k.g {
+  width: 82px;
+  height: 82px;
+  font-size: 21px;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.k.g.on {
+  background: #10b981;
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.65);
+}
+
+#joy {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 2.5px solid var(--hud-border);
+  background: var(--btn);
+  position: relative;
+  touch-action: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(0, 0, 0, 0.25);
+}
+
+#knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fb7185, var(--acc));
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+#tip {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  z-index: 2;
+}
+
+#toast {
+  position: fixed;
+  top: calc(106px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(225, 29, 72, 0.92);
+  color: #fff;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+  z-index: 4;
+}
+
+#enter-shop-btn {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 2px solid #fde047;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(180, 83, 9, 0.92));
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(250, 204, 21, 0.45);
+  display: none;
+  z-index: 6;
+  pointer-events: auto;
+  transition: transform 0.1s ease;
+}
+
+#enter-shop-btn:active {
+  transform: translate(-50%, -50%) scale(0.94);
+}
+
+#shop-interior-modal {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at top, rgba(24, 34, 54, 0.94), rgba(7, 11, 20, 0.97));
+  backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 12;
+  pointer-events: auto;
+  padding: 16px;
+}
+
+#shop-interior-modal.open {
+  display: flex;
+}
+
+#shop-card {
+  width: min(420px, 94vw);
+  background: var(--hud);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--hud-border);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.shop-buy-btn {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #joy { width: 104px; height: 104px; }
+  #knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .k { width: 56px; height: 56px; font-size: 15px; }
+  .k.g { width: 68px; height: 68px; font-size: 17px; }
+  #tip { display: none; }
+  #pad { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding-left: calc(14px + env(safe-area-inset-left, 0px)); padding-right: calc(14px + env(safe-area-inset-right, 0px)); }
+  #vw { top: calc(56px + env(safe-area-inset-top, 0px)); }
+  #map-circle-btn { top: calc(106px + env(safe-area-inset-top, 0px)); width: 48px; height: 48px; font-size: 20px; }
+  #kxb, #gnb, #akb { height: 38px; font-size: 13px; padding: 0 11px; }
+  #kxb { top: calc(56px + env(safe-area-inset-top, 0px)); }
+  #gnb { top: calc(98px + env(safe-area-inset-top, 0px)); }
+  #akb { top: calc(140px + env(safe-area-inset-top, 0px)); }
+  #map-card { max-height: 88vh; padding: 10px; gap: 6px; }
+  #map-canvas-big { width: min(210px, 44vh); height: min(210px, 44vh); align-self: center; }
+}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="pill">🪙 <span id="sc">0</span></div>
+  <div class="pill">🥊 <span id="ko">0</span></div>
+  <div class="pill">❤️ <span id="hp">100</span></div>
+  <div class="pill">💾 <span id="save-status">Hazır</span></div>
+  <div style="flex:1"></div>
+  <div class="pill pill-speed"><span id="sp">0</span> <small style="font-size:12px;opacity:.85">KM/S</small></div>
+</div>
+
+<div id="tip">Joystick: Sür/Yürü • Ekranı Sürükle: Kamera • F: İn/Bin • G: Silah • B: AK-47 (500)</div>
+<div id="toast">DRİFT +50</div>
+<button id="enter-shop-btn">İçeri gir</button>
+
+<div id="shop-interior-modal">
+  <div id="shop-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:19px">
+      <span>🔫 Silah Dükkanı — Silahlar</span>
+      <button id="shop-exit-btn" style="padding:5px 12px;border-radius:10px;border:1.5px solid var(--hud-border);background:var(--btn);color:var(--ink);font-weight:700;cursor:pointer">Çık</button>
+    </div>
+    <div style="font-size:13px;opacity:.85">Mevcut Para: 🪙 <span id="shop-coin-val">0</span></div>
+
+    <div class="shop-item">
+      <div>
+        <div style="font-weight:700;font-size:16px">🔫 AK-47 Saldırı Tüfeği</div>
+        <div style="font-size:12px;opacity:.8">Yüksek hız • 30 Mermi • Fiyat: 500 🪙</div>
+      </div>
+      <button id="shop-buy-ak" class="shop-buy-btn">Al (500)</button>
+    </div>
+
+    <div class="shop-item">
+      <div>
+        <div style="font-weight:700;font-size:16px">📦 Mermi Doldur</div>
+        <div style="font-size:12px;opacity:.8">Şarjörü fulle • Fiyat: 25 🪙</div>
+      </div>
+      <button id="shop-buy-ammo" class="shop-buy-btn">Al (25)</button>
+    </div>
+
+    <div class="shop-item">
+      <div>
+        <div style="font-weight:700;font-size:16px">❤️ Can Fulle</div>
+        <div style="font-size:12px;opacity:.8">Canını 100 yap • Fiyat: 15 🪙</div>
+      </div>
+      <button id="shop-buy-hp" class="shop-buy-btn">Al (15)</button>
+    </div>
+  </div>
+</div>
+
+<button id="kxb">Arabadan çık</button>
+<button id="gnb" style="display:none">Silah çek</button>
+<button id="akb" style="display:none">AK-47 (500)</button>
+
+<div id="vw">
+  <button class="vb" id="v1">P1</button>
+  <button class="vb on" id="v3">P3</button>
+</div>
+
+<button id="map-circle-btn" title="Haritayı Aç">🗺️</button>
+
+<div id="map-modal">
+  <div id="map-card">
+    <div id="map-head">
+      <span>Şehir Haritası</span>
+      <button id="map-close">✕</button>
+    </div>
+    <canvas id="map-canvas-big" width="320" height="320"></canvas>
+    <div style="display:flex;justify-content:space-around;font-size:13px;font-weight:700">
+      <span>🛞 Tamir İstasyonu</span>
+      <span>🔫 Silah Dükkanı</span>
+      <span>🔴 Araba</span>
+      <span>⚪ Sen</span>
+    </div>
+  </div>
+</div>
+
+<div id="pad">
+  <div id="joy"><div id="knob"></div></div>
+  <div class="grp">
+    <div class="k" id="kb">Fren</div>
+    <div class="k g" id="kg">Gaz</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+window.__fbCloud = {
+  initializeApp: initializeApp,
+  getAuth: getAuth,
+  signInAnonymously: signInAnonymously,
+  signInWithCustomToken: signInWithCustomToken,
+  getFirestore: getFirestore,
+  doc: doc,
+  getDoc: getDoc,
+  setDoc: setDoc
+};
+if (typeof window.__onFbReady === 'function') {
+  window.__onFbReady();
+}
+</script>
+<script>
+(function() {
+  var dk = true;
+  var sky = 0x0b1221;
+
+  // --- RENDERER VE SAHNE ---
+  var R = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.toneMapping = THREE.ACESFilmicToneMapping;
+  R.toneMappingExposure = dk ? 1.15 : 1.05;
+  document.body.insertBefore(R.domElement, document.body.firstChild);
+
+  var S = new THREE.Scene();
+  S.background = new THREE.Color(sky);
+  S.fog = new THREE.FogExp2(sky, 0.0032);
+
+  var cam = new THREE.PerspectiveCamera(62, 1, 0.1, 650);
+  function rs() {
+    R.setSize(innerWidth, innerHeight);
+    cam.aspect = innerWidth / innerHeight;
+    cam.updateProjectionMatrix();
+  }
+  addEventListener('resize', rs);
+  // Telefonu yatay/dikey çevirince ekran boyutu geç güncellenebilir: birkaç kez yeniden ölç
+  addEventListener('orientationchange', function() {
+    rs(); setTimeout(rs, 150); setTimeout(rs, 500);
+  });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', rs);
+  rs();
+
+  S.add(new THREE.HemisphereLight(dk ? 0x64748b : 0xffffff, dk ? 0x1e293b : 0x4d7c32, dk ? 0.85 : 0.95));
+
+  var sun = new THREE.DirectionalLight(dk ? 0xdbeafe : 0xfff8eb, dk ? 0.95 : 1.25);
+  sun.position.set(35, 55, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  var sc = sun.shadow.camera;
+  sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.far = 160;
+  sun.shadow.bias = -0.0005;
+  S.add(sun);
+  S.add(sun.target);
+
+  var rimLight = new THREE.DirectionalLight(0x60a5fa, 0.45);
+  rimLight.position.set(-40, 25, -40);
+  S.add(rimLight);
+
+  function M(c, e, r, m) {
+    return new THREE.MeshStandardMaterial({
+      color: c,
+      emissive: e || 0,
+      roughness: r !== undefined ? r : 0.65,
+      metalness: m !== undefined ? m : 0.1
+    });
+  }
+
+  function box(w, h, d, m, x, y, z, p) {
+    var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    o.position.set(x, y, z);
+    o.castShadow = true;
+    o.receiveShadow = true;
+    p.add(o);
+    return o;
+  }
+
+  // --- ŞEHİR VE DÜNYA ---
+  var gr = new THREE.Mesh(
+    new THREE.PlaneGeometry(900, 900),
+    M(dk ? 0x1a3320 : 0x4c9338, 0, 0.9, 0.0)
+  );
+  gr.rotation.x = -Math.PI / 2;
+  gr.receiveShadow = true;
+  S.add(gr);
+
+  var obs = [];
+  function tree(x, z) {
+    var g = new THREE.Group();
+    box(0.75, 2.2, 0.75, M(0x5c3d24, 0, 0.9), 0, 1.1, 0, g);
+    var leafMat = M(dk ? 0x165b31 : 0x267c3b, 0, 0.8);
+    var c1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.2, 8), leafMat);
+    c1.position.y = 3.8; c1.castShadow = true; g.add(c1);
+    var c2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.6, 8), leafMat);
+    c2.position.y = 5.8; c2.castShadow = true; g.add(c2);
+    g.position.set(x, 0, z);
+    S.add(g);
+    obs.push({ x: x, z: z, r: 1.5 });
+  }
+
+  var bld = [];
+  function pushB(o, r) {
+    var hit = false;
+    for (var i = 0; i < bld.length; i++) {
+      var b = bld[i];
+      var cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, o.x));
+      var cz = Math.max(b.z - b.hd, Math.min(b.z + b.hd, o.z));
+      var dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz);
+      if (d < r) {
+        hit = true;
+        if (d > 0.001) {
+          o.x = cx + dx / d * r;
+          o.z = cz + dz / d * r;
+        } else {
+          o.x = b.x + (o.x > b.x ? 1 : -1) * (b.hw + r);
+        }
+      }
+    }
+    return hit;
+  }
+
+  function stPt() {
+    var k = (Math.floor(Math.random() * 7) - 3) * 70;
+    var t = (Math.random() - 0.5) * 420;
+    var s = (Math.random() - 0.5) * 8;
+    return Math.random() < 0.5 ? [k + s, t] : [t, k + s];
+  }
+
+  function swPt() {
+    var k = (Math.floor(Math.random() * 7) - 3) * 70;
+    var t = (Math.random() - 0.5) * 420;
+    var s = Math.random() < 0.5 ? -9.5 : 9.5;
+    return Math.random() < 0.5 ? [k + s, t] : [t, k + s];
+  }
+
+  (function() {
+    var as = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), M(0x272c35, 0, 0.6, 0.15));
+    as.rotation.x = -Math.PI / 2;
+    as.position.y = 0.02;
+    as.receiveShadow = true;
+    S.add(as);
+
+    for (var k = -3; k <= 3; k++) {
+      var l1 = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 520), M(0xfacc15, 0, 0.4));
+      l1.rotation.x = -Math.PI / 2;
+      l1.position.set(k * 70, 0.05, 0);
+      S.add(l1);
+
+      var l2 = new THREE.Mesh(new THREE.PlaneGeometry(520, 0.4), M(0xfacc15, 0, 0.4));
+      l2.rotation.x = -Math.PI / 2;
+      l2.position.set(0, 0.05, k * 70);
+      S.add(l2);
+    }
+
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    var c = cv.getContext('2d');
+    c.fillStyle = '#c9ced6';
+    c.fillRect(0, 0, 64, 64);
+    for (var i = 0; i < 4; i++) {
+      for (var j = 0; j < 4; j++) {
+        c.fillStyle = Math.random() < 0.28 ? '#fde68a' : '#334155';
+        c.fillRect(i * 16 + 3, j * 16 + 4, 10, 9);
+      }
+    }
+    var tx = new THREE.CanvasTexture(cv);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+
+    var cl = [0xf8fafc, 0xf2e3d0, 0xd7e3f2, 0xe8d0d0, 0xd0e8d8, 0xe2e8f0];
+    var rf = M(0x475569, 0, 0.7);
+
+    for (var bx = -3; bx <= 2; bx++) {
+      for (var bz = -3; bz <= 2; bz++) {
+        var cx = bx * 70 + 35, cz = bz * 70 + 35;
+        var sl = new THREE.Mesh(new THREE.BoxGeometry(54, 0.3, 54), M(dk ? 0x334155 : 0xcbd5e1, 0, 0.75));
+        sl.position.set(cx, 0.15, cz);
+        sl.receiveShadow = true;
+        S.add(sl);
+
+        [-1, 1].forEach(function(ix) {
+          [-1, 1].forEach(function(iz) {
+            if (Math.random() < 0.55) tree(cx + ix * 25.5, cz + iz * 25.5);
+            var lx = cx + ix * 12.5, lz = cz + iz * 12.5;
+            if (Math.random() < 0.12) { tree(lx, lz); return; }
+            var w = 15 + Math.random() * 7;
+            var d = 15 + Math.random() * 7;
+            var h = 10 + Math.random() * Math.random() * 65;
+            var g = new THREE.BoxGeometry(w, h, d);
+            var uv = g.attributes.uv;
+            for (var u = 0; u < 24; u++) {
+              var f = Math.floor(u / 4);
+              if (f < 2) uv.setXY(u, uv.getX(u) * d / 8, uv.getY(u) * h / 8);
+              else if (f > 3) uv.setXY(u, uv.getX(u) * w / 8, uv.getY(u) * h / 8);
+            }
+            var mt = new THREE.MeshStandardMaterial({ color: cl[Math.floor(Math.random() * 6)], map: tx, roughness: 0.65 });
+            var bm = new THREE.Mesh(g, [mt, mt, rf, rf, mt, mt]);
+            bm.position.set(lx, 0.3 + h / 2, lz);
+            bm.castShadow = true;
+            bm.receiveShadow = true;
+            S.add(bm);
+            bld.push({ x: lx, z: lz, hw: w / 2, hd: d / 2 });
+          });
+        });
+      }
+    }
+  })();
+
+  function cone(x, z) {
+    var g = new THREE.Group();
+    var c = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.35, 12), M(0xf97316, 0, 0.4));
+    c.position.y = 0.68; c.castShadow = true; g.add(c);
+    var stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.3, 12), M(0xffffff, 0, 0.3));
+    stripe.position.y = 0.75; g.add(stripe);
+    box(1.3, 0.1, 1.3, M(0x1e293b, 0, 0.7), 0, 0.05, 0, g);
+    g.position.set(x, 0, z);
+    S.add(g);
+    obs.push({ x: x, z: z, r: 0.85, cone: g });
+  }
+
+  for (var i = 0; i < 24; i++) {
+    var q = stPt();
+    cone(q[0], q[1]);
+  }
+
+  // --- PARA / ALTINLAR ---
+  var coins = [], score = 0;
+  function placeCoin(c) {
+    var q = stPt();
+    c.position.set(q[0], 1.35, q[1]);
+  }
+
+  var coinMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0x854d0e,
+    emissiveIntensity: 0.45,
+    metalness: 0.85,
+    roughness: 0.15
+  });
+
+  for (var i = 0; i < 16; i++) {
+    var c = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.22, 24), coinMat);
+    c.rotation.z = Math.PI / 2;
+    c.castShadow = true;
+    var hCoin = new THREE.Group();
+    hCoin.add(c);
+    placeCoin(hCoin);
+    S.add(hCoin);
+    coins.push(hCoin);
+  }
+
+  // --- TAMİR İSTASYONU ---
+  var repairPos = { x: 0, z: 70, r: 6.5 };
+  var repairRing = new THREE.Mesh(
+    new THREE.RingGeometry(4.8, 6.2, 48),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+  );
+  repairRing.rotation.x = -Math.PI / 2;
+  repairRing.position.set(repairPos.x, 0.06, repairPos.z);
+  S.add(repairRing);
+
+  var repairPad = new THREE.Mesh(
+    new THREE.CircleGeometry(4.8, 48),
+    new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  );
+  repairPad.rotation.x = -Math.PI / 2;
+  repairPad.position.set(repairPos.x, 0.04, repairPos.z);
+  S.add(repairPad);
+
+  // --- SİLAH DÜKKANI ---
+  var gunShopPos = { x: 70, z: 0, r: 6.8 };
+  var insideShop = false;
+  var enterShopBtn = document.getElementById('enter-shop-btn');
+
+  var shopBldgMat = M(0x334155, 0, 0.6, 0.25);
+  var shopRoofMat = M(0x991b1b, 0, 0.55, 0.2);
+  var shopDoorMat = M(0xfacc15, 0x422006, 0.4, 0.3);
+  var shopBldgGroup = new THREE.Group();
+  box(11, 7.5, 11, shopBldgMat, 0, 3.75, 0, shopBldgGroup);
+  box(11.6, 0.5, 11.6, shopRoofMat, 0, 7.75, 0, shopBldgGroup);
+  box(2.2, 3.4, 0.25, shopDoorMat, -2.5, 1.7, 5.52, shopBldgGroup);
+  shopBldgGroup.position.set(gunShopPos.x + 8.5, 0, gunShopPos.z - 4.4);
+  S.add(shopBldgGroup);
+  bld.push({ x: gunShopPos.x + 8.5, z: gunShopPos.z - 4.4, hw: 5.5, hd: 5.5 });
+
+  var shopRing = new THREE.Mesh(
+    new THREE.RingGeometry(4.8, 6.2, 48),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  shopRing.rotation.x = -Math.PI / 2;
+  shopRing.position.set(gunShopPos.x, 0.06, gunShopPos.z);
+  S.add(shopRing);
+
+  var shopPad = new THREE.Mesh(
+    new THREE.CircleGeometry(4.8, 48),
+    new THREE.MeshBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  );
+  shopPad.rotation.x = -Math.PI / 2;
+  shopPad.position.set(gunShopPos.x, 0.04, gunShopPos.z);
+  S.add(shopPad);
+
+  var shopSign = new THREE.Group();
+  var counterMat = M(0x4a2c18, 0, 0.55, 0.15);
+  var trimMat = M(0xeab308, 0x3b2800, 0.35, 0.4);
+  var roofMat = M(0x1e293b, 0, 0.5, 0.3);
+  var gunPropMat = M(0x181c22, 0, 0.3, 0.85);
+
+  box(4.6, 1.05, 1.45, counterMat, 0, 0.525, 0, shopSign);
+  box(4.75, 0.12, 1.6, trimMat, 0, 1.08, 0, shopSign);
+  box(1.5, 0.14, 0.24, gunPropMat, -1.0, 1.21, 0.05, shopSign);
+  box(0.26, 0.28, 0.16, gunPropMat, -0.55, 1.24, 0.05, shopSign);
+  box(1.1, 0.12, 0.18, gunPropMat, 0.65, 1.2, -0.08, shopSign);
+  box(0.55, 0.16, 0.55, trimMat, 1.55, 1.22, 0.02, shopSign);
+  box(0.14, 2.55, 0.14, trimMat, -2.15, 1.275, -0.58, shopSign);
+  box(0.14, 2.55, 0.14, trimMat, 2.15, 1.275, -0.58, shopSign);
+  box(4.9, 0.16, 1.85, roofMat, 0, 2.6, -0.15, shopSign);
+  box(4.96, 0.12, 0.12, trimMat, 0, 2.6, 0.76, shopSign);
+
+  shopSign.position.set(gunShopPos.x, 0, gunShopPos.z - 4.4);
+  S.add(shopSign);
+  obs.push({ x: gunShopPos.x, z: gunShopPos.z - 4.4, r: 2.1 });
+
+  // --- METALİK SİYAH SPOR SEDAN (BİREBİR DETAYLI MODEL) ---
+  var car = new THREE.Group(), body = new THREE.Group();
+  car.add(body);
+  var brakeMat = null;
+
+  function ext(pts, depth, bev) {
+    var s = new THREE.Shape();
+    s.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+    s.closePath();
+    var g = new THREE.ExtrudeGeometry(s, {
+      depth: depth,
+      bevelEnabled: !!bev,
+      bevelThickness: bev || 0,
+      bevelSize: bev || 0,
+      bevelSegments: 6,
+      curveSegments: 8
+    });
+    g.rotateY(-Math.PI / 2);
+    g.computeBoundingBox();
+    g.translate(-(g.boundingBox.max.x + g.boundingBox.min.x) / 2, 0, 0);
+    return g;
+  }
+
+  function makeGrilleTex() {
+    var cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    var c = cv.getContext('2d');
+    c.fillStyle = '#07090d';
+    c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = '#1f2633';
+    c.lineWidth = 3;
+    for (var i = -128; i < 256; i += 14) {
+      c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 128, 128); c.stroke();
+      c.beginPath(); c.moveTo(i + 128, 0); c.lineTo(i, 128); c.stroke();
+    }
+    var tx = new THREE.CanvasTexture(cv);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    tx.repeat.set(3, 2);
+    return tx;
+  }
+
+  function makeBadgeTex(isRear) {
+    var cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    var c = cv.getContext('2d');
+    c.fillStyle = '#cbd5e1';
+    c.beginPath(); c.arc(32, 32, 30, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#090d16';
+    c.beginPath(); c.arc(32, 32, 26, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#38bdf8';
+    c.beginPath(); c.moveTo(32, 32); c.arc(32, 32, 18, Math.PI, Math.PI * 1.5); c.fill();
+    c.beginPath(); c.moveTo(32, 32); c.arc(32, 32, 18, 0, Math.PI * 0.5); c.fill();
+    c.fillStyle = '#f8fafc';
+    c.beginPath(); c.moveTo(32, 32); c.arc(32, 32, 18, Math.PI * 1.5, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(32, 32); c.arc(32, 32, 18, Math.PI * 0.5, Math.PI); c.fill();
+    return new THREE.CanvasTexture(cv);
+  }
+
+  function buildBody() {
+    var paint = new THREE.MeshStandardMaterial({ color: 0xb90d18, metalness: 0.78, roughness: 0.22 });
+    var glossBlk = new THREE.MeshStandardMaterial({ color: 0x050608, metalness: 0.85, roughness: 0.16 });
+    var glass = new THREE.MeshStandardMaterial({ color: 0x04070d, metalness: 0.96, roughness: 0.04 });
+    var meshMat = new THREE.MeshStandardMaterial({ map: makeGrilleTex(), roughness: 0.5, metalness: 0.4 });
+    var chr = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.95, roughness: 0.18 });
+    var drlMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    brakeMat = new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xe11d48, emissiveIntensity: 1.7 });
+
+    // Ana gövde silueti (akıcı coupe-sedan tavan çizgisi ve keskin burun)
+    var m = new THREE.Mesh(
+      ext([
+        [-2.26, 0.34], [2.26, 0.34], [2.33, 0.56], [2.14, 0.86],
+        [1.10, 0.99], [0.48, 1.38], [-0.24, 1.46], [-1.06, 1.35],
+        [-1.72, 1.03], [-2.18, 1.02], [-2.30, 0.76]
+      ], 1.78, 0.11),
+      paint
+    );
+    m.castShadow = true;
+    m.receiveShadow = true;
+    body.add(m);
+
+    // Genişletilmiş ön ve arka çamurluk kasları (widebody fender flares)
+    [-1, 1].forEach(function(s) {
+      var fFront = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.22, 24, 1, false, 0, Math.PI), paint);
+      fFront.rotation.z = Math.PI / 2;
+      fFront.rotation.y = Math.PI / 2;
+      fFront.position.set(s * 0.92, 0.48, 1.42);
+      body.add(fFront);
+
+      var fRear = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.60, 0.24, 24, 1, false, 0, Math.PI), paint);
+      fRear.rotation.z = Math.PI / 2;
+      fRear.rotation.y = Math.PI / 2;
+      fRear.position.set(s * 0.93, 0.49, -1.42);
+      body.add(fRear);
+    });
+
+    // Kaput üzerindeki M3 güç kabartmaları (Power Dome & V-lines)
+    var dome = box(0.76, 0.055, 1.18, paint, 0, 0.97, 1.54, body);
+    dome.rotation.x = 0.08;
+    box(0.16, 0.03, 0.52, glossBlk, -0.26, 0.99, 1.48, body);
+    box(0.16, 0.03, 0.52, glossBlk, 0.26, 0.99, 1.48, body);
+
+    // Cam kabin yapısı
+    body.add(
+      new THREE.Mesh(
+        ext([
+          [0.98, 1.00], [0.44, 1.34], [-0.22, 1.42],
+          [-0.99, 1.31], [-1.54, 1.03]
+        ], 1.98, 0),
+        glass
+      )
+    );
+
+    function pane(z, y, rx, l) {
+      var p = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.03, l), glass);
+      p.position.set(0, y, z);
+      p.rotation.x = rx;
+      p.userData.p1 = 1;
+      body.add(p);
+    }
+    pane(0.78, 1.25, 0.63, 0.76);
+    pane(-1.36, 1.26, -0.5, 0.74);
+    box(2.02, 0.42, 0.07, paint, 0, 1.24, -0.5, body).userData.p1 = 1;
+
+    // Karbon siyah tavan ve köpekbalığı yüzgeci anten
+    var roofBlk = box(1.58, 0.035, 1.36, glossBlk, 0, 1.48, -0.22, body);
+    roofBlk.rotation.x = 0.06;
+    var fin = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 4), glossBlk);
+    fin.position.set(0, 1.54, -0.88);
+    fin.rotation.x = -0.38;
+    body.add(fin);
+
+    // İkili dikey böbrek ızgara (dış çerçeve + 7 adet yatay/dikey koyu çıta)
+    [-0.25, 0.25].forEach(function(gx) {
+      box(0.44, 0.52, 0.09, glossBlk, gx, 0.66, 2.32, body);
+      box(0.38, 0.46, 0.07, meshMat, gx, 0.66, 2.34, body);
+      for (var sl = -0.17; sl <= 0.17; sl += 0.068) {
+        box(0.36, 0.022, 0.08, glossBlk, gx, 0.66 + sl, 2.35, body);
+      }
+    });
+
+    // Ön tampon alt geniş petek ızgara, yan hava girişleri ve ön lip splitter
+    box(0.76, 0.24, 0.08, meshMat, 0, 0.42, 2.33, body);
+    box(0.46, 0.26, 0.08, meshMat, -0.68, 0.45, 2.28, body);
+    box(0.46, 0.26, 0.08, meshMat, 0.68, 0.45, 2.28, body);
+    box(2.04, 0.045, 0.46, glossBlk, 0, 0.33, 2.18, body);
+    // Ön plaka zemini
+    box(0.56, 0.13, 0.04, glossBlk, 0, 0.54, 2.35, body);
+
+    // Arka difüzör dikey kanatçıkları & bagaj üstü siyah lip spoyler
+    box(1.92, 0.24, 0.14, glossBlk, 0, 0.40, -2.29, body);
+    [-0.24, -0.08, 0.08, 0.24].forEach(function(dx) {
+      box(0.025, 0.22, 0.18, glossBlk, dx, 0.40, -2.31, body);
+    });
+    var spWing = box(1.84, 0.055, 0.16, glossBlk, 0, 1.07, -2.18, body);
+    spWing.rotation.x = 0.18;
+    // Arka plaka zemini
+    box(0.56, 0.14, 0.04, glossBlk, 0, 0.78, -2.30, body);
+
+    // L-formlu keskin kırmızı arka stoplar + arka tampon dikey kırmızı reflektörler
+    box(0.68, 0.11, 0.06, brakeMat, -0.64, 0.90, -2.28, body);
+    box(0.68, 0.11, 0.06, brakeMat, 0.64, 0.90, -2.28, body);
+    box(0.10, 0.20, 0.06, brakeMat, -0.94, 0.83, -2.27, body);
+    box(0.10, 0.20, 0.06, brakeMat, 0.94, 0.83, -2.27, body);
+    box(0.035, 0.22, 0.04, brakeMat, -0.92, 0.52, -2.27, body);
+    box(0.035, 0.22, 0.04, brakeMat, 0.92, 0.52, -2.27, body);
+
+    // Ön ve arka yuvarlak mavi-beyaz amblem
+    var badgeTex = makeBadgeTex(false);
+    var badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex });
+    var bFront = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 18), badgeMat);
+    bFront.rotation.x = Math.PI / 2;
+    bFront.position.set(0, 0.95, 2.26);
+    body.add(bFront);
+
+    var bRear = bFront.clone();
+    bRear.position.set(0, 0.96, -2.26);
+    body.add(bRear);
+
+    // Sağ arkada M3 amblemi (3 renkli şerit)
+    box(0.03, 0.04, 0.02, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.62, 0.97, -2.27, body);
+    box(0.03, 0.04, 0.02, new THREE.MeshBasicMaterial({ color: 0x1d4ed8 }), 0.65, 0.97, -2.27, body);
+    box(0.03, 0.04, 0.02, new THREE.MeshBasicMaterial({ color: 0xe11d48 }), 0.68, 0.97, -2.27, body);
+
+    [-1, 1].forEach(function(s) {
+      // İkili U-şekilli beyaz gündüz farları (Angel Eyes)
+      var hlGroup = new THREE.Group();
+      hlGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.16, 0.1), glossBlk));
+      [-0.12, 0.11].forEach(function(ux) {
+        var bot = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.028, 0.03), drlMat);
+        bot.position.set(ux, -0.042, 0.046);
+        var sideL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.095, 0.03), drlMat);
+        sideL.position.set(ux - 0.08, -0.005, 0.046);
+        var sideR = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.08, 0.03), drlMat);
+        sideR.position.set(ux + 0.08, -0.012, 0.046);
+        hlGroup.add(bot, sideL, sideR);
+      });
+      hlGroup.position.set(s * 0.68, 0.72, 2.24);
+      hlGroup.rotation.y = s * 0.16;
+      body.add(hlGroup);
+
+      // Dörtlü kalın siyah-krom egzoz çıkışları
+      [-0.48, -0.66].forEach(function(exOff) {
+        var ex = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.30, 14), chr);
+        ex.rotation.x = Math.PI / 2;
+        ex.position.set(s * Math.abs(exOff), 0.36, -2.33);
+        body.add(ex);
+      });
+
+      // Yan marşpiyel (side skirt)
+      box(0.08, 0.11, 2.48, glossBlk, s * 0.99, 0.36, 0, body);
+      // Ön çamurluk yan solungaç detayı (M3 side gill)
+      box(0.045, 0.24, 0.16, glossBlk, s * 0.98, 0.68, 0.88, body);
+      // Aerodinamik çift kollu M yan aynalar
+      box(0.24, 0.11, 0.12, glossBlk, s * 1.05, 1.09, 0.72, body);
+      box(0.10, 0.04, 0.06, glossBlk, s * 0.96, 1.07, 0.74, body);
+
+      // Kapı çizgileri ve kapı kolları
+      box(0.02, 0.46, 0.02, glossBlk, s * 0.97, 0.95, 0.35, body);
+      box(0.02, 0.46, 0.02, glossBlk, s * 0.97, 0.95, -0.65, body);
+      box(0.035, 0.04, 0.20, paint, s * 0.98, 0.98, -0.05, body);
+      box(0.035, 0.04, 0.20, paint, s * 0.98, 0.98, -0.82, body);
+
+      if (dk) {
+        var sl = new THREE.SpotLight(0xe0f2fe, 1.8, 70, 0.52, 0.45);
+        var tg = new THREE.Object3D();
+        sl.position.set(s * 0.65, 0.78, 2.1);
+        tg.position.set(s * 0.65, 0, 18);
+        sl.target = tg;
+        body.add(sl, tg);
+      }
+    });
+  }
+
+  buildBody();
+  var pnl = body.children.filter(function(o) { return o.userData.p1; });
+
+  // Tekerlekler ve Patlak Lastik Sistemi (10 Çift Kollu Siyah M Jant + Kırmızı Kaliper)
+  var wh = [];
+  var wg = new THREE.CylinderGeometry(0.47, 0.47, 0.36, 28);
+  wg.rotateZ(Math.PI / 2);
+
+  var tireMat = M(0x111317, 0, 0.85, 0.08);
+  var blackRimMat = M(0x060709, 0, 0.18, 0.92);
+  var caliperMat = M(0xdc2626, 0x450a0a, 0.28, 0.55);
+  var wheelBadgeMat = new THREE.MeshBasicMaterial({ map: makeBadgeTex(false) });
+
+  [[-1.05, 1.42, 1], [1.05, 1.42, 1], [-1.05, -1.42, 0], [1.05, -1.42, 0]].forEach(function(p, idx) {
+    var pv = new THREE.Group();
+    pv.position.set(p[0], 0.47, p[1]);
+
+    // Kırmızı fren kaliperi (sağ/sol tarafa uygun açıda)
+    var cal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.27, 0.21), caliperMat);
+    cal.position.set(p[0] > 0 ? -0.03 : 0.03, 0.06, p[2] ? -0.17 : 0.17);
+    pv.add(cal);
+
+    var w = new THREE.Group();
+    var tireMesh = new THREE.Mesh(wg, tireMat);
+    tireMesh.castShadow = true;
+    w.add(tireMesh);
+
+    // Dış jant çemberi ve fren diski
+    var rimOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.38, 24), blackRimMat);
+    rimOuter.geometry.rotateZ(Math.PI / 2);
+    w.add(rimOuter);
+
+    var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.34, 24), M(0x64748b, 0, 0.3, 0.85));
+    disc.geometry.rotateZ(Math.PI / 2);
+    w.add(disc);
+
+    // 10 çift ince spor jant kolu
+    for (var q = 0; q < 10; q++) {
+      var spk = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.68, 0.028), blackRimMat);
+      spk.rotation.x = (q * Math.PI) / 10;
+      w.add(spk);
+    }
+
+    // Orta göbek amblemi
+    var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.42, 16), wheelBadgeMat);
+    cap.geometry.rotateZ(Math.PI / 2);
+    w.add(cap);
+
+    pv.add(w);
+    car.add(pv);
+    wh.push({ pv: pv, w: w, tireMesh: tireMesh, f: p[2], popped: false, id: idx });
+  });
+  S.add(car);
+
+  function getPoppedCount() {
+    var cnt = 0;
+    for (var i = 0; i < wh.length; i++) if (wh[i].popped) cnt++;
+    return cnt;
+  }
+
+  function popTire(wObj) {
+    if (!wObj || wObj.popped) return;
+    wObj.popped = true;
+    if (wObj.tireMesh) wObj.tireMesh.visible = false;
+    wObj.pv.position.y = 0.34;
+    playTone(130, 0.25, 0.22);
+    scheduleSave();
+    showToast('LASTİK PATLADI!');
+  }
+
+  function repairAllTires() {
+    var hadPopped = false;
+    for (var i = 0; i < wh.length; i++) {
+      if (wh[i].popped) hadPopped = true;
+      wh[i].popped = false;
+      if (wh[i].tireMesh) wh[i].tireMesh.visible = true;
+      wh[i].pv.position.y = 0.47;
+    }
+    if (hadPopped || pl.hp < 100) {
+      pl.hp = 100;
+      hpEl.textContent = 100;
+      playTone(540, 0.2, 0.15);
+      scheduleSave();
+      showToast('TAMİR İSTASYONU: ARAÇ VE CAN TAMİR EDİLDİ!');
+    }
+  }
+
+  // --- LASTİK İZLERİ ---
+  var skids = [];
+  var skidGeo = new THREE.PlaneGeometry(0.32, 0.75);
+  var skidMat = new THREE.MeshBasicMaterial({
+    color: 0x090b0e,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false
+  });
+
+  function addSkid(sx, sz, ang) {
+    var m = new THREE.Mesh(skidGeo, skidMat);
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = ang;
+    m.position.set(sx, 0.045, sz);
+    S.add(m);
+    skids.push(m);
+    if (skids.length > 180) {
+      S.remove(skids.shift());
+    }
+  }
+
+  // --- SES SENTEZLEYİCİ ---
+  var AC = null, engOsc = null, engGain = null;
+  function initAudio() {
+    if (AC) {
+      if (AC.state === 'suspended') AC.resume();
+      return;
+    }
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      engOsc = AC.createOscillator();
+      engGain = AC.createGain();
+      var filter = AC.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 180;
+      engOsc.type = 'sawtooth';
+      engOsc.frequency.value = 45;
+      engGain.gain.value = 0.0;
+      engOsc.connect(filter);
+      filter.connect(engGain);
+      engGain.connect(AC.destination);
+      engOsc.start();
+    } catch (e) {}
+  }
+
+  function playTone(freq, dur, vol) {
+    if (!AC) return;
+    try {
+      var o = AC.createOscillator();
+      var g = AC.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, AC.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.4, AC.currentTime + dur);
+      g.gain.setValueAtTime(vol, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+      o.connect(g);
+      g.connect(AC.destination);
+      o.start();
+      o.stop(AC.currentTime + dur);
+    } catch (e) {}
+  }
+
+  // --- KONTROLLER ---
+  var K = {};
+  addEventListener('keydown', function(e) {
+    initAudio();
+    K[e.code] = 1;
+    if (e.code.indexOf('Arrow') === 0) e.preventDefault();
+  });
+  addEventListener('keyup', function(e) {
+    K[e.code] = 0;
+  });
+
+  var T = { l: 0, r: 0, g: 0, b: 0, ax: 0, ay: 0 };
+  [['kg', 'g'], ['kb', 'b']].forEach(function(p) {
+    var el = document.getElementById(p[0]);
+    function on(e) {
+      initAudio();
+      T[p[1]] = 1;
+      el.classList.add('on');
+      e.preventDefault();
+    }
+    function off(e) {
+      T[p[1]] = 0;
+      el.classList.remove('on');
+      e.preventDefault();
+    }
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+  });
+
+  var joy = document.getElementById('joy'), kn = document.getElementById('knob'), jid = null;
+  function jm(e) {
+    var r = joy.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2);
+    var dy = e.clientY - (r.top + r.height / 2);
+    var m = r.width / 2 - 18;
+    var l = Math.hypot(dx, dy);
+    if (l > m) { dx *= m / l; dy *= m / l; }
+    kn.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    var v = dx / m, u = -dy / m;
+    T.ax = Math.abs(v) < 0.12 ? 0 : v;
+    T.ay = Math.abs(u) < 0.12 ? 0 : u;
+  }
+  joy.addEventListener('pointerdown', function(e) {
+    initAudio();
+    jid = e.pointerId;
+    joy.setPointerCapture(jid);
+    jm(e);
+    e.preventDefault();
+  });
+  joy.addEventListener('pointermove', function(e) {
+    if (e.pointerId === jid) jm(e);
+  });
+  function jend(e) {
+    if (e.pointerId !== jid) return;
+    jid = null; T.ax = 0; T.ay = 0;
+    kn.style.transform = 'translate(0,0)';
+  }
+  joy.addEventListener('pointerup', jend);
+  joy.addEventListener('pointercancel', jend);
+
+  var x = 0, z = -30, h = 0, sp = 0, steerV = 0, last = performance.now();
+  var ca = 0, camA = 0, pitch = 0, drag = null, cvs = R.domElement, foot = false;
+  var shopModal = document.getElementById('shop-interior-modal');
+  var shopCoinVal = document.getElementById('shop-coin-val');
+  var shopBuyAkBtn = document.getElementById('shop-buy-ak');
+  var shopBuyAmmoBtn = document.getElementById('shop-buy-ammo');
+  var shopBuyHpBtn = document.getElementById('shop-buy-hp');
+  var shopExitBtn = document.getElementById('shop-exit-btn');
+  var savedOutPos = null;
+
+  function syncShopUi() {
+    if (shopCoinVal) shopCoinVal.textContent = score;
+    if (shopBuyAkBtn) {
+      shopBuyAkBtn.textContent = hasAK ? ((gun && useAK) ? 'Kuşanıldı' : 'Kuşan') : 'Al (500)';
+    }
+  }
+
+  function enterGunShop() {
+    if (!foot) {
+      showToast('ÖNCE ARABADAN İN!');
+      return;
+    }
+    if (!insideShop) {
+      savedOutPos = { x: pl.x, z: pl.z };
+    }
+    insideShop = true;
+    enterShopBtn.style.display = 'none';
+    pl.x = 0;
+    pl.z = 160;
+    pl.r = Math.PI;
+    ca = Math.PI;
+    pm.position.set(pl.x, 0, pl.z);
+    syncShopUi();
+    if (shopModal) shopModal.classList.add('open');
+    scheduleSave();
+    showToast('SİLAH DÜKKANI MEKANINA GİRİLDİ');
+  }
+
+  function exitGunShop() {
+    insideShop = false;
+    if (shopModal) shopModal.classList.remove('open');
+    if (savedOutPos) {
+      pl.x = savedOutPos.x;
+      pl.z = savedOutPos.z;
+    } else {
+      pl.x = gunShopPos.x;
+      pl.z = gunShopPos.z + 3.2;
+    }
+    pm.position.set(pl.x, 0, pl.z);
+    scheduleSave();
+    showToast('DÜKKANDAN ÇIKILDI');
+  }
+
+  if (shopExitBtn) {
+    shopExitBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      exitGunShop();
+    });
+  }
+
+  if (shopBuyAkBtn) {
+    shopBuyAkBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      initAudio();
+      if (hasAK) {
+        useAK = true;
+        gun = true;
+        ammo = 30;
+        rl = 0;
+        syncShopUi();
+        updG();
+        scheduleSave();
+        showToast('AK-47 KUŞANILDI');
+        return;
+      }
+      if (score < 500) {
+        showToast('Paranız yok 🚨');
+        playTone(170, 0.2, 0.16);
+        return;
+      }
+      score -= 500;
+      scEl.textContent = score;
+      hasAK = true;
+      useAK = true;
+      gun = true;
+      ammo = 30;
+      rl = 0;
+      playTone(620, 0.22, 0.16);
+      syncShopUi();
+      updG();
+      scheduleSave();
+      showToast('AK-47 ALINDI!');
+    });
+  }
+
+  if (shopBuyAmmoBtn) {
+    shopBuyAmmoBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      initAudio();
+      if (score < 25) {
+        showToast('Paranız yok 🚨');
+        playTone(170, 0.2, 0.16);
+        return;
+      }
+      score -= 25;
+      scEl.textContent = score;
+      gun = true;
+      ammo = useAK ? 30 : 15;
+      rl = 0;
+      playTone(520, 0.16, 0.14);
+      syncShopUi();
+      updG();
+      scheduleSave();
+      showToast('MERMİLER DOLDURULDU');
+    });
+  }
+
+  if (shopBuyHpBtn) {
+    shopBuyHpBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      initAudio();
+      if (pl.hp >= 100) {
+        showToast('CANIN ZATEN FULL ❤️');
+        playTone(320, 0.14, 0.12);
+        return;
+      }
+      if (score < 15) {
+        showToast('Paranız yok 🚨');
+        playTone(170, 0.2, 0.16);
+        return;
+      }
+      score -= 15;
+      scEl.textContent = score;
+      pl.hp = 100;
+      hpEl.textContent = 100;
+      playTone(600, 0.18, 0.15);
+      syncShopUi();
+      scheduleSave();
+      showToast('CAN FULLENDİ! (-15 🪙)');
+    });
+  }
+
+  enterShopBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    initAudio();
+    if (insideShop) exitGunShop();
+    else enterGunShop();
+  });
+
+  cvs.addEventListener('pointerdown', function(e) {
+    initAudio();
+    if (drag) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    cvs.setPointerCapture(e.pointerId);
+  });
+  cvs.addEventListener('pointermove', function(e) {
+    if (drag && e.pointerId === drag.id) {
+      var ddx = (e.clientX - drag.x) * -0.008;
+      if (foot) ca += ddx;
+      else camA = Math.max(-Math.PI, Math.min(Math.PI, camA + ddx));
+      if (view === 1 || (gun && foot)) pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - drag.y) * 0.006));
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    }
+  });
+  function dend(e) {
+    if (drag && e.pointerId === drag.id) drag = null;
+  }
+  cvs.addEventListener('pointerup', dend);
+  cvs.addEventListener('pointercancel', dend);
+  car.position.set(x, 0, z);
+
+  var scEl = document.getElementById('sc'), spEl = document.getElementById('sp');
+  var toastEl = document.getElementById('toast'), toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toastEl.style.opacity = '0'; }, 1300);
+  }
+
+  // --- KARAKTERLER & YAYALAR ---
+  function human(sh, pn, sk, hairCol, accCol) {
+    var g = new THREE.Group(), ms = M(sh), mp = M(pn), mk = M(sk), o = { g: g };
+    box(0.72, 0.82, 0.42, ms, 0, 1.15, 0, g);
+    if (accCol) {
+      box(0.32, 0.42, 0.44, M(accCol, accCol, 0.4), 0, 1.18, 0, g);
+    }
+    box(0.74, 0.12, 0.44, M(0x0f172a), 0, 0.78, 0, g);
+    var hd = new THREE.Mesh(new THREE.SphereGeometry(0.29, 14, 12), mk);
+    hd.position.y = 1.82; hd.castShadow = true; g.add(hd);
+    var hmHair = M(hairCol || 0x18181b, 0, 0.6);
+    box(0.58, 0.2, 0.58, hmHair, 0, 2.02, -0.02, g);
+    box(0.56, 0.16, 0.16, hmHair, 0, 1.94, 0.22, g);
+    box(0.6, 0.28, 0.14, hmHair, 0, 1.88, -0.25, g);
+    box(0.07, 0.07, 0.05, M(0x111111), -0.1, 1.85, 0.27, g);
+    box(0.07, 0.07, 0.05, M(0x111111), 0.1, 1.85, 0.27, g);
+    function lb(px, py, w, hh, m, tip) {
+      var p = new THREE.Group();
+      p.position.set(px, py, 0);
+      box(w, hh, 0.26, m, 0, -hh / 2, 0, p);
+      if (tip) box(w, 0.2, 0.28, mk, 0, -hh + 0.05, 0, p);
+      g.add(p);
+      return p;
+    }
+    o.aL = lb(-0.48, 1.5, 0.21, 0.7, ms, 1);
+    o.aR = lb(0.48, 1.5, 0.21, 0.7, ms, 1);
+    o.lL = lb(-0.18, 0.8, 0.31, 0.8, mp);
+    o.lR = lb(0.18, 0.8, 0.31, 0.8, mp);
+    return o;
+  }
+
+  function anim(m, w, mv, pun) {
+    m.lL.rotation.x = Math.sin(w) * 0.8 * mv;
+    m.lR.rotation.x = -Math.sin(w) * 0.8 * mv;
+    m.aL.rotation.x = -Math.sin(w) * 0.7 * mv;
+    m.aR.rotation.x = Math.sin(w) * 0.7 * mv;
+    if (pun > 0) m.aR.rotation.x = -1.7 * Math.sin(Math.PI * (1 - pun / 0.3));
+  }
+
+  var P = human(0xf2b134, 0x2f4a7a, 0xf6caa3), pm = P.g;
+  pm.visible = false; pm.scale.setScalar(0.9); S.add(pm);
+  var pl = { x: 0, z: 0, r: 0, hp: 100, pun: 0, kx: 0, kz: 0, w: 0, pg: false }, N = [], ko = 0;
+  var hpEl = document.getElementById('hp'), koEl = document.getElementById('ko'), kxb = document.getElementById('kxb'), kgEl = document.getElementById('kg'), kbEl = document.getElementById('kb');
+
+  function spawn(n) {
+    var q = swPt();
+    n.x = q[0]; n.z = q[1];
+    n.tx = n.x; n.tz = n.z; n.t = 0; n.hp = 3;
+    n.host = false; n.down = 0; n.stun = 0; n.kx = 0; n.kz = 0;
+    n.cool = 0; n.pun = 0; n.r = Math.random() * 6;
+  }
+
+  var cols = [0x111827, 0x18181b, 0x0f172a, 0x1e1b4b, 0x27272a, 0x312e81, 0x1f2937, 0x7e22ce, 0x09090b, 0x3f3f46];
+  var pantCols = [0x09090b, 0x1e293b, 0xf8fafc, 0x27272a, 0x172554, 0xe2e8f0];
+  var hairCols = [0x09090b, 0x18181b, 0x4f46e5, 0x7e22ce, 0xfacc15, 0x3b2f2f, 0xdbeafe];
+  var neonAccs = [null, 0x9333ea, 0x38bdf8, null, 0xa855f7, null, 0xf43f5e, null];
+  for (var i = 0; i < 160; i++) {
+    var hm = human(
+      cols[i % cols.length],
+      pantCols[i % pantCols.length],
+      [0xf6caa3, 0xe6b89c, 0xd9a77a][i % 3],
+      hairCols[i % hairCols.length],
+      neonAccs[i % neonAccs.length]
+    );
+    hm.g.scale.setScalar(0.92);
+    S.add(hm.g);
+    var nn = { a: hm, g: hm.g, w: 0 };
+    spawn(nn);
+    if (i % 4 !== 0) {
+      var stq = stPt();
+      nn.x = stq[0];
+      nn.z = stq[1];
+      nn.tx = nn.x;
+      nn.tz = nn.z;
+    }
+    N.push(nn);
+  }
+
+  function hurt(n, dx, dz) {
+    n.hp--; n.host = true; n.stun = 0.3; n.kx = dx * 8; n.kz = dz * 8;
+    if (n.hp <= 0) {
+      n.down = 2.8;
+      ko++;
+      koEl.textContent = ko;
+      score += 15;
+      scEl.textContent = score;
+      playTone(780, 0.16, 0.14);
+      showToast('NAKAVT! +15 PARA');
+      updG();
+      scheduleSave();
+    }
+  }
+
+  function setUi() {
+    kxb.textContent = foot ? 'Arabaya bin' : 'Arabadan çık';
+    kgEl.textContent = foot ? (gun ? 'Ateş' : 'Yumruk') : 'Gaz';
+    kbEl.style.display = foot ? 'none' : '';
+    gnb.style.display = foot ? '' : 'none';
+    akb.style.display = foot ? '' : 'none';
+    updG();
+  }
+
+  function toggle() {
+    if (foot) {
+      if (Math.hypot(pl.x - x, pl.z - z) < 5) {
+        foot = false; gun = false; pm.visible = false; pl.hp = 100; setUi();
+        setView(3);
+        scheduleSave();
+      } else {
+        showToast('ARABAYA YAKLAŞ!');
+      }
+    } else {
+      foot = true;
+      pl.x = x + Math.cos(h) * 2.8;
+      pl.z = z - Math.sin(h) * 2.8;
+      pl.r = h; pl.kx = pl.kz = 0; pm.visible = true; setUi();
+      setView(1);
+      scheduleSave();
+    }
+  }
+
+  // --- SİLAH & AK-47 SİSTEMİ ---
+  var gun = false, hasAK = false, useAK = false;
+  var ammo = 15, rl = 0, gcool = 0, rec = 0, flT = 0, trT = 0;
+  var gnb = document.getElementById('gnb');
+  var akb = document.getElementById('akb');
+
+  function pistol(k) {
+    var g = new THREE.Group(), n = new THREE.Group();
+    var ms = M(0x14171b, 0, 0.3, 0.8), mf = M(0x1d2126, 0, 0.4, 0.6), mg = M(0x0e1013, 0, 0.8);
+    function b(w, h, d, m, x, y, z, rx) {
+      var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      o.position.set(x, y, z); o.rotation.x = rx || 0; n.add(o); return o;
+    }
+    function c(r, l, m, x, y, z, ax) {
+      var o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 12), m);
+      o.position.set(x, y, z);
+      if (ax === 'z') o.rotation.x = Math.PI / 2; else o.rotation.z = Math.PI / 2;
+      n.add(o);
+    }
+    b(2, 2.9, 17.8, ms, 0, 1.45, 10.4); c(0.6, 2.6, ms, 0, 1.7, 20.6, 'z');
+    b(0.35, 0.7, 0.6, ms, 0, 3.25, 19); b(1.4, 0.5, 0.7, ms, 0, 3.15, 2.3);
+    b(0.7, 1.1, 1, mf, 0, 2.2, 1); c(0.75, 3, mf, 0, 1.9, 3.4, 'x');
+    b(1.7, 1.2, 12, mf, 0, -0.6, 13.2); b(1.8, 1.6, 6.5, mf, 0, -0.8, 4.7);
+    b(0.8, 0.7, 4.8, mf, 0, -5.1, 10.2); b(0.8, 4.2, 0.8, mf, 0, -3, 12.4);
+    b(0.6, 2.6, 0.8, mf, 0, -2.9, 9, 0.2);
+    b(3.6, 11.8, 5.5, mg, 0, -5.95, 3.16, 0.22); b(3.9, 0.8, 6.2, mf, 0, -12, 1.75, 0.22);
+    c(0.35, 4.1, mf, 0, -7, 2.9, 'x');
+    var fl = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+    fl.position.set(0, 1.7, 23); fl.visible = false; n.add(fl);
+    n.position.set(0, 4, -4); g.add(n); g.scale.setScalar(0.01 * k); g.userData.fl = fl;
+    return g;
+  }
+
+  function akRifle(k) {
+    var g = new THREE.Group(), n = new THREE.Group();
+    var metal = M(0x1b1f25, 0, 0.42, 0.8);
+    var metalLt = M(0x2c323a, 0, 0.38, 0.85);
+    var dark = M(0x0b0d10, 0, 0.55, 0.5);
+    var wood = M(0x8c4a21, 0, 0.6, 0.08);
+    var woodDk = M(0x6a3417, 0, 0.62, 0.08);
+    var grip = M(0x3a2218, 0, 0.7, 0.08);
+    function b(w, h, d, m, x, y, z, rx) {
+      var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      o.position.set(x, y, z); o.rotation.x = rx || 0; n.add(o); return o;
+    }
+    function cz(r, l, m, x, y, z) {
+      var o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m);
+      o.rotation.x = Math.PI / 2; o.position.set(x, y, z); n.add(o); return o;
+    }
+
+    // Gövde (receiver) + toz kapağı
+    b(1.9, 2.6, 13, metal, 0, 1.3, 6.5);
+    b(1.5, 0.55, 11.5, metalLt, 0, 2.75, 6.6);
+    b(1.2, 0.5, 1.7, metal, 0, 3.15, 11.4);          // arka gez tabanı
+    b(0.9, 0.35, 2.4, metalLt, 0, 3.55, 9.4, -0.12); // gez kolu
+    // sağ yan: emniyet kolu ve şarj kolu
+    b(0.22, 2.0, 7.5, metalLt, 1.02, 1.2, 5.2);
+    b(0.5, 0.5, 1.0, metalLt, 1.18, 2.35, 8.6);
+
+    // Ahşap ön kundak (alt) + üst kundak + gaz borusu
+    b(2.3, 2.0, 9.2, wood, 0, 0.9, 18.1);
+    b(1.8, 1.0, 8.4, woodDk, 0, 3.0, 17.4);
+    cz(0.5, 13, metal, 0, 3.0, 22.6);                // gaz borusu (üst kundağın önüne uzanır)
+    cz(0.42, 20, metalLt, 0, 1.9, 21.0);             // namlu
+    // Gaz bloğu, arpacık tabanı, arpacık ve namlu ucu
+    b(1.1, 2.0, 1.8, metal, 0, 2.5, 25.6);
+    b(1.0, 1.7, 1.5, metal, 0, 2.1, 29.0);
+    b(0.2, 1.7, 0.3, metalLt, 0, 3.8, 29.0);
+    b(0.2, 1.3, 1.2, metal, -0.55, 3.5, 29.0);
+    b(0.2, 1.3, 1.2, metal, 0.55, 3.5, 29.0);
+    cz(0.62, 2.4, metal, 0, 1.9, 31.0);              // namlu ucu
+
+    // Tetik, tetik koruması
+    b(0.3, 0.3, 3.2, metalLt, 0, -1.4, 6.8);
+    b(0.3, 1.5, 0.3, metalLt, 0, -0.75, 8.3);
+    b(0.25, 1.0, 0.35, dark, 0, -0.6, 5.6, 0.35);
+
+    // Kavrama (arkaya eğik)
+    b(1.5, 4.8, 2.4, grip, 0, -2.4, 3.9, 0.32);
+    b(1.55, 0.3, 2.0, dark, 0, -4.6, 3.1, 0.32);
+
+    // Kavisli şarjör (alt kısmı öne doğru kıvrılır)
+    var cy = 0.4, cz0 = 10.4, L = 2.8;
+    for (var i = 0; i < 5; i++) {
+      var a = -(0.10 + 0.17 * i);
+      var dy = -Math.cos(a), dz = -Math.sin(a);
+      b(1.5, L + 0.1, 3.6, dark, 0, cy + dy * L / 2, cz0 + dz * L / 2, a);
+      b(1.56, 0.16, 3.0, metalLt, 0, cy + dy * L / 2, cz0 + dz * L / 2 + 0.0, a);
+      cy += dy * L; cz0 += dz * L;
+    }
+
+    // Ahşap dipçik: alıcıya bağlanan boyun, gövde ve kauçuk/metal pul
+    b(1.5, 1.9, 1.6, wood, 0, 0.7, -0.7);
+    b(1.8, 3.4, 5.0, wood, 0, 0.7, -3.4);
+    b(1.8, 4.5, 5.2, wood, 0, -0.15, -8.3, -0.07);
+    b(1.95, 4.9, 0.5, dark, 0, -0.25, -11.1);
+
+    var fl = new THREE.Mesh(new THREE.SphereGeometry(1.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+    fl.position.set(0, 1.9, 33.6); fl.visible = false; n.add(fl);
+    n.position.set(0, 3.5, -4); g.add(n); g.scale.setScalar(0.0105 * k); g.userData.fl = fl;
+    return g;
+  }
+
+  var g3 = pistol(2), gFP = pistol(1.5);
+  var ak3 = akRifle(2.2), akFP = akRifle(1.7);
+
+  var fpHandGroup = new THREE.Group();
+  var skinFpMat = M(0xf6caa3, 0, 0.7, 0.05);
+  var sleeveFpMat = M(0xf2b134, 0, 0.75, 0.05);
+  var rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.34), sleeveFpMat);
+  rightArmMesh.position.set(0.28, -0.32, -0.24);
+  rightArmMesh.rotation.set(-0.22, 0.14, -0.18);
+  var rightHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.13), skinFpMat);
+  rightHandMesh.position.set(0.22, -0.24, -0.40);
+  var leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.42), sleeveFpMat);
+  leftArmMesh.position.set(-0.06, -0.33, -0.26);
+  leftArmMesh.rotation.set(-0.26, -0.68, 0.34);
+  var leftHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.12), skinFpMat);
+  leftHandMesh.position.set(0.14, -0.245, -0.45);
+  leftHandMesh.rotation.set(-0.18, -0.58, 0.25);
+  fpHandGroup.add(rightArmMesh, rightHandMesh, leftArmMesh, leftHandMesh);
+  fpHandGroup.visible = false;
+  cam.add(fpHandGroup);
+
+  var tr = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+  g3.rotation.x = Math.PI / 2; g3.position.set(0, -0.72, 0); g3.visible = false; P.aR.add(g3);
+  gFP.rotation.y = Math.PI + 0.08; gFP.position.set(0.2, -0.2, -0.45); gFP.visible = false; cam.add(gFP);
+
+  ak3.rotation.x = Math.PI / 2; ak3.position.set(0, -0.75, 0); ak3.visible = false; P.aR.add(ak3);
+  akFP.rotation.y = Math.PI + 0.08; akFP.position.set(0.2, -0.22, -0.48); akFP.visible = false; cam.add(akFP);
+
+  S.add(cam);
+  tr.visible = false; S.add(tr);
+
+  function buyOrToggleAK() {
+    if (!foot) return;
+    if (!hasAK) {
+      if (score >= 500) {
+        score -= 500;
+        scEl.textContent = score;
+        hasAK = true;
+        useAK = true;
+        gun = true;
+        ammo = 30;
+        rl = 0;
+        playTone(620, 0.22, 0.16);
+        showToast('AK-47 SATIN ALINDI!');
+        updG();
+        scheduleSave();
+      } else {
+        showToast('AK-47 İÇİN 500 PARA GEREK!');
+      }
+      return;
+    }
+    if (!gun) {
+      gun = true;
+      useAK = true;
+      ammo = 30;
+      showToast('AK-47 ÇEKİLDİ');
+      updG();
+      scheduleSave();
+      return;
+    }
+    useAK = !useAK;
+    ammo = useAK ? 30 : 15;
+    rl = 0;
+    showToast(useAK ? 'AK-47 AKTİF' : 'TABANCA AKTİF');
+    updG();
+    scheduleSave();
+  }
+
+  function updG() {
+    var maxMag = useAK ? 30 : 15;
+    var wLabel = useAK ? 'AK-47' : 'Silah';
+    gnb.textContent = gun ? (rl > 0 ? 'Dolduruyor…' : wLabel + ': ' + ammo + '/' + maxMag) : 'Silah çek';
+    if (!hasAK) {
+      akb.textContent = 'AK-47 (' + score + '/500)';
+      akb.classList.toggle('ready', score >= 500);
+      akb.classList.remove('active');
+    } else {
+      akb.textContent = (gun && useAK) ? 'AK-47 (Aktif)' : 'AK-47 Alındı';
+      akb.classList.remove('ready');
+      akb.classList.toggle('active', gun && useAK);
+    }
+    kgEl.textContent = foot ? (gun ? 'Ateş' : 'Yumruk') : 'Gaz';
+  }
+
+  function toggleGun() {
+    if (!foot) return;
+    initAudio();
+    if (!gun) {
+      gun = true;
+      ammo = useAK ? 30 : 15;
+      updG();
+      scheduleSave();
+      return;
+    }
+    if (useAK) {
+      useAK = false;
+      ammo = 15;
+      rl = 0;
+      showToast('TABANCA AKTİF');
+      updG();
+      scheduleSave();
+    } else {
+      gun = false;
+      updG();
+      scheduleSave();
+    }
+  }
+
+  function reload() {
+    var maxMag = useAK ? 30 : 15;
+    if (gun && rl <= 0 && ammo < maxMag) { rl = 1.3; updG(); }
+  }
+
+  gnb.addEventListener('click', function() {
+    if (!foot) return;
+    initAudio();
+    toggleGun();
+  });
+
+  akb.addEventListener('click', function() {
+    if (!foot) return;
+    initAudio();
+    buyOrToggleAK();
+  });
+
+  function bang() {
+    if (!AC) return;
+    try {
+      var len = useAK ? 6200 : 5000;
+      var b = AC.createBuffer(1, len, 44100), d = b.getChannelData(0), s = AC.createBufferSource(), gn = AC.createGain();
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.7);
+      s.buffer = b; gn.gain.value = useAK ? 0.36 : 0.28; s.connect(gn); gn.connect(AC.destination); s.start();
+    } catch (e) {}
+  }
+
+  var xh = document.createElement('div');
+  xh.style.cssText = 'position:fixed;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff2d2d;border:1.5px solid #fff;box-shadow:0 0 4px #000;pointer-events:none;z-index:2;display:none';
+  document.body.appendChild(xh);
+  var av = new THREE.Vector3();
+  var aimR = { x: 0, y: 0, z: 0, hit: null, tireHit: null, hx: 0, hz: 0 };
+
+  function aim() {
+    var cp = Math.cos(pitch), tp = Math.tan(pitch);
+    var hx = Math.sin(ca), hz = Math.cos(ca);
+    var sy = 1.5, thMax = 55 * cp, hit = null, tireHit = null;
+    if (pitch < -0.001) thMax = Math.min(thMax, sy / (-tp));
+
+    N.forEach(function(n) {
+      if (n.down > 0) return;
+      var ox = n.x - pl.x, oz = n.z - pl.z, th = ox * hx + oz * hz;
+      if (th < 0 || th >= thMax) return;
+      if (Math.abs(ox * hz - oz * hx) > 0.65) return;
+      var yy = sy + th * tp;
+      if (yy < 0 || yy > 2.0) return;
+      thMax = th; hit = n; tireHit = null;
+    });
+
+    var cosH = Math.cos(h), sinH = Math.sin(h);
+    wh.forEach(function(wObj) {
+      if (wObj.popped) return;
+      var wx = x + sinH * wObj.pv.position.z + cosH * wObj.pv.position.x;
+      var wz = z + cosH * wObj.pv.position.z - sinH * wObj.pv.position.x;
+      var ox = wx - pl.x, oz = wz - pl.z, th = ox * hx + oz * hz;
+      if (th < 0 || th >= thMax) return;
+      if (Math.abs(ox * hz - oz * hx) > 0.75) return;
+      var yy = sy + th * tp;
+      if (yy < 0 || yy > 1.15) return;
+      thMax = th; tireHit = wObj; hit = null;
+    });
+
+    aimR.x = pl.x + hx * thMax;
+    aimR.z = pl.z + hz * thMax;
+    aimR.y = sy + thMax * tp;
+    aimR.hit = hit;
+    aimR.tireHit = tireHit;
+    aimR.hx = hx;
+    aimR.hz = hz;
+    return aimR;
+  }
+
+  function aimDot() {
+    if (!(gun && foot)) { xh.style.display = 'none'; return; }
+    var a = aim();
+    cam.updateMatrixWorld();
+    av.set(a.x, a.y, a.z).project(cam);
+    if (av.z > 1) { xh.style.display = 'none'; return; }
+    xh.style.display = 'block';
+    xh.style.left = ((av.x * 0.5 + 0.5) * innerWidth) + 'px';
+    xh.style.top = ((-av.y * 0.5 + 0.5) * innerHeight) + 'px';
+    xh.style.background = (a.hit || a.tireHit) ? '#facc15' : '#ff2d2d';
+  }
+
+  function gunTick(dt) {
+    if (trT > 0) { trT -= dt; if (trT <= 0) tr.visible = false; }
+    if (flT > 0) flT -= dt;
+    gcool -= dt; rec = Math.max(0, rec - dt * 8);
+    if (rl > 0) {
+      rl -= dt;
+      if (rl <= 0) { ammo = useAK ? 30 : 15; updG(); scheduleSave(); }
+    }
+    var on = gun && foot;
+    g3.visible = on && view !== 1 && !useAK;
+    gFP.visible = on && view === 1 && !useAK;
+    ak3.visible = on && view !== 1 && useAK;
+    akFP.visible = on && view === 1 && useAK;
+    fpHandGroup.visible = on && view === 1;
+
+    g3.userData.fl.visible = g3.visible && flT > 0;
+    gFP.userData.fl.visible = gFP.visible && flT > 0;
+    ak3.userData.fl.visible = ak3.visible && flT > 0;
+    akFP.userData.fl.visible = akFP.visible && flT > 0;
+
+    gFP.position.z = -0.45 + rec * 0.05;
+    gFP.rotation.x = rec * 0.15;
+    akFP.position.z = -0.48 + rec * 0.06;
+    akFP.rotation.x = rec * 0.18;
+    fpHandGroup.position.z = rec * 0.045;
+    fpHandGroup.rotation.x = rec * 0.12;
+  }
+
+  function shoot(pg) {
+    if (!pg || gcool > 0 || rl > 0) return;
+    if (ammo <= 0) { rl = 1.3; updG(); return; }
+    ammo--;
+    gcool = useAK ? 0.11 : 0.28;
+    rec = 1;
+    flT = 0.05;
+    bang();
+    var a = aim();
+    if (a.hit) hurt(a.hit, a.hx, a.hz);
+    if (a.tireHit) popTire(a.tireHit);
+    var s0x = pl.x + a.hx * 0.8, s0z = pl.z + a.hz * 0.8;
+    var len = Math.max(0.2, Math.hypot(a.x - s0x, a.y - 1.5, a.z - s0z));
+    tr.position.set((s0x + a.x) / 2, (1.5 + a.y) / 2, (s0z + a.z) / 2);
+    tr.lookAt(a.x, a.y, a.z);
+    tr.scale.set(1, 1, len);
+    tr.visible = true;
+    trT = 0.06;
+    if (ammo <= 0) rl = 1.3;
+    updG();
+    scheduleSave();
+  }
+
+  // --- KOKPİT ---
+  var cock = new THREE.Group();
+  var sw = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 10, 24), M(0x0f1115, 0, 0.4, 0.3));
+  box(1.72, 0.3, 0.5, M(0x111419, 0, 0.5), 0, 0.95, 0.72, cock);
+  sw.position.set(0.4, 0.93, 0.38);
+  sw.rotation.x = -1.1;
+  box(0.3, 0.03, 0.03, M(0x111111), 0, 0, 0, sw);
+  box(0.025, 0.052, 0.052, M(0xdc2626, 0x440000), 0, 0.17, 0, sw);
+  var ndl = null;
+  cock.add(sw);
+
+  function buildInt() {
+    var dm = M(0x14171c, 0, 0.6), sm = M(0x1f232b, 0, 0.7), lm = M(0x282c34, 0, 0.8), bk = M(0x0a0c10, 0, 0.8), redTrim = M(0xdc2626, 0x330000, 0.4);
+    function ib(w, h, d, m, x, y, z, rx) {
+      var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      o.position.set(x, y, z); o.rotation.x = rx || 0; cock.add(o); return o;
+    }
+    ib(1.8, 0.04, 3.3, bk, 0, 0.55, -0.35);
+    ib(0.05, 0.45, 2, dm, 0.86, 0.83, -0.1); ib(0.05, 0.45, 2, dm, -0.86, 0.83, -0.1);
+    ib(0.14, 0.06, 0.9, sm, 0.78, 1.07, -0.1); ib(0.14, 0.06, 0.9, sm, -0.78, 1.07, -0.1);
+    ib(1.66, 0.015, 0.02, redTrim, 0, 1.02, 0.47);
+
+    ib(1.72, 0.04, 1.3, lm, 0, 1.43, -0.25); ib(1.72, 0.06, 0.06, dm, 0, 1.38, 0.47);
+    ib(0.07, 0.05, 0.66, dm, 0.82, 1.19, 0.735, 0.62); ib(0.07, 0.05, 0.66, dm, -0.82, 1.19, 0.735, 0.62);
+    ib(0.07, 0.05, 0.72, dm, 0.82, 1.2, -1.3, -0.5); ib(0.07, 0.05, 0.72, dm, -0.82, 1.2, -1.3, -0.5);
+    ib(0.09, 0.42, 0.1, dm, 0.88, 1.25, -0.5); ib(0.09, 0.42, 0.1, dm, -0.88, 1.25, -0.5);
+    ib(1.7, 0.04, 0.5, dm, 0, 1.06, -1.55);
+    [0.45, -0.45].forEach(function(sx) {
+      ib(0.5, 0.14, 0.55, sm, sx, 0.66, -0.3);
+      ib(0.5, 0.7, 0.12, sm, sx, 1, -0.62, -0.15);
+      ib(0.22, 0.2, 0.1, sm, sx, 1.42, -0.66);
+    });
+    ib(1.5, 0.12, 0.5, sm, 0, 0.66, -1.05); ib(1.5, 0.55, 0.1, sm, 0, 1, -1.3, -0.1);
+    ib(0.28, 0.22, 1.1, dm, 0, 0.72, 0); ib(0.02, 0.22, 0.02, bk, 0, 0.86, 0.15);
+    var kn2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), redTrim);
+    kn2.position.set(0, 0.98, 0.15); cock.add(kn2);
+
+    function gg(x) {
+      var d = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.085, 0.02, 16),
+        new THREE.MeshStandardMaterial({ color: 0x090d16, emissive: 0x1d4ed8, emissiveIntensity: 0.6 })
+      );
+      d.rotation.x = Math.PI / 2; d.position.set(x, 1.04, 0.458); cock.add(d);
+    }
+    gg(0.32); gg(0.52);
+
+    var np = new THREE.Group();
+    np.position.set(0.32, 1.04, 0.445);
+    var nb = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.004), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    nb.position.y = 0.035; np.add(nb); cock.add(np); ndl = np;
+
+    ib(0.02, 0.08, 0.02, bk, 0.15, 1.35, 0.45);
+    var mr = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.03), M(0x9fb4c8, 0, 0.1, 0.9));
+    mr.position.set(0.15, 1.33, 0.43); cock.add(mr);
+  }
+  buildInt();
+  cock.visible = false;
+  car.add(cock);
+
+  var view = 3, v1 = document.getElementById('v1'), v3 = document.getElementById('v3');
+  function setView(n) {
+    view = n;
+    v1.classList.toggle('on', n === 1);
+    v3.classList.toggle('on', n === 3);
+    scheduleSave();
+  }
+  v1.addEventListener('click', function() { setView(1); });
+  v3.addEventListener('click', function() { setView(3); });
+  kxb.addEventListener('click', toggle);
+
+  addEventListener('keydown', function(e) {
+    if (e.code === 'KeyF') toggle();
+    if (e.code === 'Digit1') setView(1);
+    if (e.code === 'Digit3') setView(3);
+    if (e.code === 'KeyV') setView(view === 1 ? 3 : 1);
+    if (e.code === 'KeyG') toggleGun();
+    if (e.code === 'KeyB') buyOrToggleAK();
+    if (e.code === 'KeyR') reload();
+  });
+
+  // --- KAYIT SİSTEMİ (BULUT + GÜVENLİ BELLEK) ---
+  var db = null, auth = null, currentUser = null, appId = 'turbo-pist-3d';
+  var saveTimer = null, isDirty = false, saveInFlight = false;
+  var LS_KEY = 'turbo-pist-3d:save:v1';
+
+  // Cihaza kalıcı kayıt: Firebase olmasa bile ilerleme kaybolmaz
+  function storeLocal(payload) {
+    var ok = false, str;
+    try { str = JSON.stringify(payload); } catch (e) { return false; }
+    try { localStorage.setItem(LS_KEY, str); localStorage.setItem(LS_KEY + ':bak', str); ok = true; } catch (e) {}
+    try { sessionStorage.setItem(LS_KEY, str); ok = true; } catch (e) {}
+    return ok;
+  }
+
+  function readLocal() {
+    var best = null, srcs = [];
+    try { srcs.push(localStorage.getItem(LS_KEY)); srcs.push(localStorage.getItem(LS_KEY + ':bak')); } catch (e) {}
+    try { srcs.push(sessionStorage.getItem(LS_KEY)); } catch (e) {}
+    srcs.forEach(function(raw) {
+      if (!raw) return;
+      try {
+        var d = JSON.parse(raw);
+        if (d && typeof d === 'object' && (!best || (d.updatedAt || 0) > (best.updatedAt || 0))) best = d;
+      } catch (e) {}
+    });
+    return best;
+  }
+
+  var memorySave = readLocal();
+
+  function setSaveStatus(txt) {
+    var el = document.getElementById('save-status');
+    if (el) el.textContent = txt;
+  }
+
+  function buildSavePayload() {
+    return {
+      score: score,
+      ko: ko,
+      hp: Math.max(0, Math.round(pl.hp)),
+      carX: x,
+      carZ: z,
+      carHeading: h,
+      carSpeed: sp,
+      foot: foot,
+      insideShop: insideShop,
+      playerX: pl.x,
+      playerZ: pl.z,
+      playerRot: pl.r,
+      hasAK: hasAK,
+      useAK: useAK,
+      gun: gun,
+      ammo: ammo,
+      view: view,
+      poppedTires: wh.map(function(w) { return !!w.popped; }),
+      updatedAt: Date.now()
+    };
+  }
+
+  function applyLoadedState(data) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.score === 'number') {
+      score = Math.max(0, Math.floor(data.score));
+      scEl.textContent = score;
+    }
+    if (typeof data.ko === 'number') {
+      ko = Math.max(0, Math.floor(data.ko));
+      koEl.textContent = ko;
+    }
+    if (typeof data.hp === 'number') {
+      pl.hp = Math.max(10, Math.min(100, data.hp));
+      hpEl.textContent = Math.round(pl.hp);
+    }
+    if (typeof data.carX === 'number' && typeof data.carZ === 'number') {
+      x = Math.max(-240, Math.min(240, data.carX));
+      z = Math.max(-240, Math.min(240, data.carZ));
+      car.position.set(x, 0, z);
+    }
+    if (typeof data.carHeading === 'number') {
+      h = data.carHeading;
+      ca = h;
+      car.rotation.y = h;
+    }
+    if (typeof data.carSpeed === 'number') {
+      sp = Math.max(-15, Math.min(46, data.carSpeed));
+    }
+    if (typeof data.playerX === 'number' && typeof data.playerZ === 'number') {
+      pl.x = Math.max(-240, Math.min(240, data.playerX));
+      pl.z = Math.max(-240, Math.min(240, data.playerZ));
+      pm.position.set(pl.x, 0, pl.z);
+    }
+    if (typeof data.playerRot === 'number') {
+      pl.r = data.playerRot;
+      pm.rotation.y = pl.r;
+    }
+    hasAK = !!data.hasAK;
+    useAK = !!data.useAK && hasAK;
+    gun = !!data.gun;
+    if (typeof data.ammo === 'number') {
+      var maxMag = useAK ? 30 : 15;
+      ammo = Math.max(0, Math.min(maxMag, Math.floor(data.ammo)));
+    }
+    if (Array.isArray(data.poppedTires)) {
+      for (var i = 0; i < wh.length; i++) {
+        var isPop = !!data.poppedTires[i];
+        wh[i].popped = isPop;
+        if (wh[i].tireMesh) wh[i].tireMesh.visible = !isPop;
+        wh[i].pv.position.y = isPop ? 0.34 : 0.47;
+      }
+    }
+    if (typeof data.view === 'number' && (data.view === 1 || data.view === 3)) {
+      view = data.view;
+      v1.classList.toggle('on', view === 1);
+      v3.classList.toggle('on', view === 3);
+    }
+    if (typeof data.foot === 'boolean') {
+      foot = data.foot;
+      pm.visible = foot && view !== 1;
+      setUi();
+    }
+    syncShopUi();
+  }
+
+  async function flushSave() {
+    if (saveInFlight) return;
+    saveInFlight = true;
+    var localOk = false;
+    try {
+      var payload = buildSavePayload();
+      memorySave = payload;
+      localOk = storeLocal(payload);
+      var fb = window.__fbCloud;
+      if (fb && db && currentUser) {
+        var ref = fb.doc(db, 'artifacts', appId, 'users', currentUser.uid, 'game_save', 'current');
+        await fb.setDoc(ref, payload);
+        setSaveStatus('Kaydedildi');
+      } else {
+        setSaveStatus(localOk ? 'Kaydedildi' : 'Bellekte');
+      }
+      isDirty = false;
+    } catch (e) {
+      setSaveStatus(localOk ? 'Kaydedildi' : 'Bellekte');
+    } finally {
+      saveInFlight = false;
+    }
+  }
+
+  function scheduleSave() {
+    isDirty = true;
+    memorySave = buildSavePayload();
+    storeLocal(memorySave);
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 500);
+  }
+
+  async function initCloudSave() {
+    if (memorySave) {
+      applyLoadedState(memorySave);
+    }
+    var fb = window.__fbCloud;
+    if (!fb) {
+      window.__onFbReady = initCloudSave;
+      setSaveStatus(memorySave ? 'Yüklendi' : 'Kaydedildi');
+      return;
+    }
+    try {
+      appId = (typeof __app_id !== 'undefined' && __app_id) ? __app_id : 'turbo-pist-3d';
+      if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+        setSaveStatus(memorySave ? 'Kaydedildi' : 'Hazır');
+        return;
+      }
+      var firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+      var fbApp = fb.initializeApp(firebaseConfig);
+      auth = fb.getAuth(fbApp);
+      db = fb.getFirestore(fbApp);
+
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        var cred = await fb.signInWithCustomToken(auth, __initial_auth_token);
+        currentUser = cred.user;
+      } else {
+        var anonCred = await fb.signInAnonymously(auth);
+        currentUser = anonCred.user;
+      }
+
+      if (!currentUser) {
+        setSaveStatus(memorySave ? 'Kaydedildi' : 'Hazır');
+        return;
+      }
+
+      var ref = fb.doc(db, 'artifacts', appId, 'users', currentUser.uid, 'game_save', 'current');
+      var snap = await fb.getDoc(ref);
+      if (snap.exists()) {
+        var cloudData = snap.data();
+        if (!memorySave || (cloudData.updatedAt || 0) >= (memorySave.updatedAt || 0)) {
+          applyLoadedState(cloudData);
+          memorySave = cloudData;
+        }
+        setSaveStatus('Yüklendi');
+        showToast('KAYITLI İLERLEMEN YÜKLENDİ');
+      } else {
+        await fb.setDoc(ref, buildSavePayload());
+        setSaveStatus('Kaydedildi');
+      }
+      if (isDirty) flushSave();
+    } catch (e) {
+      setSaveStatus('Kaydedildi');
+    }
+  }
+
+  function saveNow() {
+    memorySave = buildSavePayload();
+    storeLocal(memorySave);
+    isDirty = true;
+    flushSave();
+  }
+  addEventListener('pagehide', saveNow);
+  addEventListener('beforeunload', saveNow);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') saveNow();
+  });
+
+  initCloudSave();
+  // TEST: bir kereliğine 500 🪙 ver (AK-47 almayı denemek için)
+  try {
+    var tk = 'turbo-pist-3d:test500';
+    if (!localStorage.getItem(tk)) {
+      localStorage.setItem(tk, '1');
+      score += 500;
+      scEl.textContent = score;
+      scheduleSave();
+    }
+  } catch (e) {}
+  var autoTick = 0;
+  setInterval(function() {
+    autoTick++;
+    // Konum/araç durumu olaysız değişir: her 2 sn'de yerel kayıt, her 10 sn'de bulut kaydı
+    storeLocal(memorySave = buildSavePayload());
+    if (autoTick % 5 === 0) isDirty = true;
+    if (isDirty) flushSave();
+  }, 2000);
+
+  function stepPeople(dt) {
+    gunTick(dt);
+    pl.pun = Math.max(0, pl.pun - dt);
+    var pg = !!(K.Space || K.KeyJ || T.g);
+
+    if (foot) {
+      if (gun) {
+        shoot(pg);
+      } else if (pg && !pl.pg && pl.pun <= 0) {
+        pl.pun = 0.3;
+        var ffx = Math.sin(pl.r), ffz = Math.cos(pl.r);
+        N.forEach(function(n) {
+          if (n.down > 0) return;
+          var dx = n.x - pl.x, dz = n.z - pl.z, d = Math.hypot(dx, dz) || 0.01;
+          if (d < 2.3 && (dx * ffx + dz * ffz) > d * 0.25) hurt(n, dx / d, dz / d);
+        });
+      }
+      var ix = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + T.ax;
+      var iy = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0) + T.ay;
+      var l = Math.hypot(ix, iy);
+      if (l > 1) { ix /= l; iy /= l; l = 1; }
+      var sa = Math.sin(ca), cs = Math.cos(ca);
+      var mx2 = sa * iy - cs * ix, mz2 = cs * iy + sa * ix;
+      var spd = pl.pun > 0 ? 3 : 6.5;
+
+      pl.x += (mx2 * spd + pl.kx) * dt;
+      pl.z += (mz2 * spd + pl.kz) * dt;
+      pl.kx *= Math.exp(-8 * dt);
+      pl.kz *= Math.exp(-8 * dt);
+
+      if (l > 0.1 || gun) {
+        var tr2 = gun ? ca : Math.atan2(mx2, mz2);
+        var df = Math.atan2(Math.sin(tr2 - pl.r), Math.cos(tr2 - pl.r));
+        pl.r += df * Math.min(1, 14 * dt);
+      }
+
+      for (var i = 0; i < obs.length; i++) {
+        var o = obs[i], dx = pl.x - o.x, dz = pl.z - o.z, d = Math.hypot(dx, dz), lim = o.r + 0.6;
+        if (d < lim && d > 0.001) { pl.x = o.x + dx / d * lim; pl.z = o.z + dz / d * lim; }
+      }
+      pushB(pl, 0.6);
+
+      var cdx = pl.x - x, cdz = pl.z - z, cdd = Math.hypot(cdx, cdz);
+      if (cdd < 2.4 && cdd > 0.001) { pl.x = x + cdx / cdd * 2.4; pl.z = z + cdz / cdd * 2.4; }
+
+      pl.x = Math.max(-240, Math.min(240, pl.x));
+      pl.z = Math.max(-240, Math.min(240, pl.z));
+      if (insideShop) {
+        pl.x = Math.max(-6, Math.min(6, pl.x));
+        pl.z = Math.max(154, Math.min(166, pl.z));
+      }
+      pl.w += l * dt * 9;
+      pm.position.set(pl.x, 0, pl.z);
+      pm.rotation.y = pl.r;
+      anim(P, pl.w, l, pl.pun);
+
+      if (gun) {
+        P.aR.rotation.x = -1.5 - rec * 0.35 - pitch;
+        P.aL.rotation.x = useAK ? -1.35 : -1.25;
+        P.aL.rotation.y = useAK ? 0.52 : 0.46;
+        P.aL.rotation.z = -0.24;
+      } else {
+        P.aL.rotation.y = 0;
+        P.aL.rotation.z = 0;
+      }
+      if (pl.hp <= 0) {
+        pl.hp = 100;
+        pl.x = x + Math.cos(h) * 2.8;
+        pl.z = z - Math.sin(h) * 2.8;
+        pl.kx = pl.kz = 0;
+        scheduleSave();
+      }
+      kxb.style.opacity = Math.hypot(pl.x - x, pl.z - z) < 5 ? 1 : 0.5;
+    } else {
+      kxb.style.opacity = 1;
+    }
+
+    pl.pg = pg;
+    pm.visible = foot && view !== 1;
+    cock.visible = view === 1 && !foot;
+    pnl.forEach(function(o) { o.visible = !(view === 1 && !foot); });
+    ndl.rotation.z = -2.1 + Math.min(1, Math.abs(sp) / 46) * 4.2;
+    sw.rotation.z = -steerV * 2;
+    hpEl.textContent = Math.max(0, Math.round(pl.hp));
+
+    N.forEach(function(n) {
+      var g = n.g;
+      if (n.down > 0) {
+        n.down -= dt; g.rotation.x = -1.5; g.position.y = 0.35;
+        if (n.down <= 0) { g.rotation.x = 0; g.position.y = 0; spawn(n); }
+        return;
+      }
+      var mv = 0;
+      if (n.stun > 0) {
+        n.stun -= dt; n.x += n.kx * dt; n.z += n.kz * dt;
+        n.kx *= Math.exp(-8 * dt); n.kz *= Math.exp(-8 * dt);
+      } else if (n.host && foot) {
+        var dx = pl.x - n.x, dz = pl.z - n.z, d = Math.hypot(dx, dz) || 0.01;
+        n.r = Math.atan2(dx, dz);
+        if (d > 1.5) {
+          n.x += dx / d * 3.6 * dt; n.z += dz / d * 3.6 * dt; mv = 1;
+        } else {
+          n.cool -= dt;
+          if (n.cool <= 0) {
+            n.cool = 1; n.pun = 0.3; pl.hp -= 8; pl.kx = dx / d * 5; pl.kz = dz / d * 5;
+            scheduleSave();
+          }
+        }
+      } else {
+        n.t -= dt;
+        if (n.t <= 0) {
+          n.t = 1.4 + Math.random() * 2.8;
+          if (Math.random() < 0.14) { n.tx = n.x; n.tz = n.z; }
+          else { n.tx = n.x + (Math.random() - 0.5) * 34; n.tz = n.z + (Math.random() - 0.5) * 34; }
+        }
+        var ex = n.tx - n.x, ez = n.tz - n.z, ed = Math.hypot(ex, ez);
+        if (ed > 0.5) {
+          n.x += ex / ed * 1.65 * dt; n.z += ez / ed * 1.65 * dt;
+          n.r = Math.atan2(ex, ez); mv = 0.72;
+        }
+      }
+      var cx = n.x - x, cz = n.z - z, cd = Math.hypot(cx, cz) || 0.01;
+      if (cd < 2.4 && Math.abs(sp) > 3 && n.stun <= 0) hurt(n, cx / cd, cz / cd);
+
+      for (var i = 0; i < obs.length; i++) {
+        var o = obs[i], dx2 = n.x - o.x, dz2 = n.z - o.z, d2 = Math.hypot(dx2, dz2), lm = o.r + 0.6;
+        if (d2 < lm && d2 > 0.001) { n.x = o.x + dx2 / d2 * lm; n.z = o.z + dz2 / d2 * lm; }
+      }
+      pushB(n, 0.6);
+      n.pun = Math.max(0, n.pun - dt);
+      n.w += mv * dt * 9;
+      g.position.set(n.x, 0, n.z);
+      g.rotation.y = n.r;
+      anim(n.a, n.w, mv, n.pun);
+    });
+  }
+
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    var up = K.ArrowUp || K.KeyW || T.g;
+    var dn = K.ArrowDown || K.KeyS || T.b;
+    var lf = K.ArrowLeft || K.KeyA || T.l;
+    var rt = K.ArrowRight || K.KeyD || T.r;
+    if (foot) { up = lf = rt = 0; dn = sp > 0.5; }
+
+    if (brakeMat) {
+      brakeMat.emissiveIntensity = dn ? 3.8 : 1.2;
+    }
+
+    var poppedCount = getPoppedCount();
+    var speedPenalty = 1 - poppedCount * 0.16;
+    var maxFwd = 46 * Math.max(0.32, speedPenalty);
+
+    if (up) {
+      sp += (sp < 0 ? 42 : 26 * Math.max(0.4, speedPenalty)) * dt;
+    } else if (dn) {
+      sp -= (sp > 0 ? 40 : 18) * dt;
+    } else {
+      sp -= Math.sign(sp) * Math.min(Math.abs(sp), (6.5 + poppedCount * 4.5) * dt);
+    }
+    sp -= sp * (0.24 + poppedCount * 0.16) * dt;
+    sp = Math.max(-15, Math.min(maxFwd, sp));
+
+    if (engOsc && engGain && AC) {
+      var targetVol = (!foot && (Math.abs(sp) > 0.5 || up)) ? 0.065 : 0.0;
+      var gearPitch = 48 + ((Math.abs(sp) * 3.6) % 55) * 1.45;
+      engOsc.frequency.setTargetAtTime(gearPitch, AC.currentTime, 0.06);
+      engGain.gain.setTargetAtTime(targetVol, AC.currentTime, 0.08);
+    }
+
+    var st = foot ? 0 : ((lf ? 1 : 0) - (rt ? 1 : 0)) || -T.ax;
+    steerV += (st - steerV) * Math.min(1, 8.5 * dt);
+
+    var leftPop = (wh[0].popped ? 1 : 0) + (wh[2].popped ? 1 : 0);
+    var rightPop = (wh[1].popped ? 1 : 0) + (wh[3].popped ? 1 : 0);
+    var pullBias = (rightPop - leftPop) * 0.24 * Math.min(1, Math.abs(sp) / 14);
+
+    h += (steerV + pullBias) * 1.95 * dt * Math.max(-1, Math.min(1, sp / 9)) * (1 - Math.abs(sp) / 95);
+    x += Math.sin(h) * sp * dt;
+    z += Math.cos(h) * sp * dt;
+    x = Math.max(-240, Math.min(240, x));
+    z = Math.max(-240, Math.min(240, z));
+
+    if (!foot && Math.hypot(x - repairPos.x, z - repairPos.z) < repairPos.r) {
+      repairAllTires();
+    }
+
+    var axp = foot ? pl.x : x, azp = foot ? pl.z : z;
+    var nearShop = Math.hypot(axp - gunShopPos.x, azp - gunShopPos.z) < gunShopPos.r;
+    if (insideShop) {
+      enterShopBtn.textContent = 'Dışarı çık';
+      enterShopBtn.style.display = 'block';
+    } else if (foot && nearShop) {
+      enterShopBtn.textContent = 'İçeri gir';
+      enterShopBtn.style.display = 'block';
+    } else {
+      enterShopBtn.style.display = 'none';
+    }
+
+    if (insideShop && Math.hypot(pl.x - gunShopPos.x, pl.z - gunShopPos.z) > 8.5) {
+      insideShop = false;
+    }
+
+    if (!foot && ((Math.abs(steerV) > 0.55 && Math.abs(sp) > 18) || (dn && sp > 12) || (poppedCount > 0 && Math.abs(sp) > 4))) {
+      var cosH = Math.cos(h), sinH = Math.sin(h);
+      addSkid(x - sinH * 1.4 - cosH * 0.95, z - cosH * 1.4 + sinH * 0.95, h);
+      addSkid(x - sinH * 1.4 + cosH * 0.95, z - cosH * 1.4 - sinH * 0.95, h);
+    }
+
+    for (var i = 0; i < obs.length; i++) {
+      var o = obs[i], dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), lim = o.r + 1.5;
+      if (d < lim && d > 0.001) {
+        x = o.x + dx / d * lim;
+        z = o.z + dz / d * lim;
+        if (Math.abs(sp) > 6 && o.cone) {
+          o.cone.rotation.z = (Math.random() - 0.5) * 1.4;
+          o.cone.position.y = 0.2;
+        }
+        sp *= -0.25;
+      }
+    }
+
+    var co = { x: x, z: z };
+    if (pushB(co, 1.7)) { x = co.x; z = co.z; sp *= 0.5; }
+
+    for (var i = 0; i < coins.length; i++) {
+      var c = coins[i];
+      c.rotation.y += dt * 3.2;
+      var fxp = foot ? pl.x : x, fzp = foot ? pl.z : z;
+      if (Math.hypot(fxp - c.position.x, fzp - c.position.z) < 2.6) {
+        score++;
+        scEl.textContent = score;
+        playTone(660, 0.14, 0.12);
+        placeCoin(c);
+        if (foot) updG();
+        scheduleSave();
+      }
+    }
+
+    stepPeople(dt);
+
+    var subtleRoll = (rightPop - leftPop) * 0.025;
+    car.position.set(x, 0, z);
+    car.rotation.y = h;
+    body.rotation.z = -steerV * sp * 0.0045 + subtleRoll;
+    body.rotation.x = (up ? -0.022 : dn ? 0.032 : 0);
+
+    wh.forEach(function(w) {
+      w.w.rotation.x += sp * dt * 2.1;
+      if (w.f) w.pv.rotation.y = steerV * 0.45;
+    });
+
+    if (K.KeyQ) camA = Math.min(Math.PI, camA + 2.6 * dt);
+    else if (K.KeyE) camA = Math.max(-Math.PI, camA - 2.6 * dt);
+    else if (!drag) camA *= Math.exp(-2.2 * dt);
+
+    if (!drag && !foot) pitch *= Math.exp(-3 * dt);
+    if (!foot) {
+      var dd = h + camA - ca;
+      dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+      ca += dd * (view === 1 ? 1 : 1 - Math.exp(-7 * dt));
+    } else {
+      camA = 0;
+      if (K.KeyQ) ca += 2.2 * dt;
+      if (K.KeyE) ca -= 2.2 * dt;
+    }
+
+    var fx = Math.sin(h), fz = Math.cos(h);
+    var cd = foot ? 6 : 8.8;
+    var tx = (foot ? pl.x : x) - Math.sin(ca) * cd;
+    var tz = (foot ? pl.z : z) - Math.cos(ca) * cd;
+    var k = 1 - Math.exp(-5 * dt);
+
+    cam.position.x = tx;
+    cam.position.z = tz;
+    cam.position.y += ((foot ? 3.4 : 4.4 + sp * 0.018) - cam.position.y) * k;
+
+    if (view === 1) {
+      var p1x = foot ? pl.x : x + Math.sin(h) * 0.15 + Math.cos(h) * 0.4;
+      var p1z = foot ? pl.z : z + Math.cos(h) * 0.15 - Math.sin(h) * 0.4;
+      var p1y = foot ? 1.75 : 1.3;
+      cam.position.set(p1x, p1y, p1z);
+      cam.lookAt(
+        p1x + Math.sin(ca) * 10,
+        p1y - (foot ? 0 : 0.05) + Math.tan(pitch) * 10,
+        p1z + Math.cos(ca) * 10
+      );
+    } else if (foot) {
+      cam.lookAt(pl.x, 1.5, pl.z);
+    } else {
+      var lf2 = Math.max(0, 1 - Math.abs(camA));
+      cam.lookAt(x + fx * 5 * lf2, 1.2, z + fz * 5 * lf2);
+    }
+
+    var fx3 = foot ? pl.x : x, fz3 = foot ? pl.z : z;
+    sun.position.set(fx3 + 35, 55, fz3 + 25);
+    sun.target.position.set(fx3, 0, fz3);
+
+    spEl.textContent = Math.round(Math.abs(sp) * 3.6);
+    aimDot();
+    drawBigMap();
+    R.render(S, cam);
+
+    requestAnimationFrame(frame);
+  }
+
+  var mapBtn = document.getElementById('map-circle-btn');
+  var mapModal = document.getElementById('map-modal');
+  var mapClose = document.getElementById('map-close');
+  var bigMapCanvas = document.getElementById('map-canvas-big');
+  var bigMapCtx = bigMapCanvas ? bigMapCanvas.getContext('2d') : null;
+
+  function setMapOpen(isOpen) {
+    if (!mapModal || !mapBtn) return;
+    mapModal.classList.toggle('open', isOpen);
+    mapBtn.classList.toggle('open', isOpen);
+  }
+
+  if (mapBtn) {
+    mapBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      setMapOpen(!mapModal.classList.contains('open'));
+    });
+  }
+  if (mapClose) {
+    mapClose.addEventListener('click', function(e) {
+      e.stopPropagation();
+      setMapOpen(false);
+    });
+  }
+  if (mapModal) {
+    mapModal.addEventListener('click', function(e) {
+      if (e.target === mapModal) setMapOpen(false);
+    });
+  }
+
+  function drawBigMap() {
+    if (!bigMapCtx || !mapModal || !mapModal.classList.contains('open')) return;
+    var w = bigMapCanvas.width, hMap = bigMapCanvas.height;
+    var cx = w / 2, cy = hMap / 2, scale = w / 480;
+    bigMapCtx.clearRect(0, 0, w, hMap);
+
+    bigMapCtx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+    bigMapCtx.lineWidth = 2;
+    for (var k = -3; k <= 3; k++) {
+      var p = cx + k * 70 * scale;
+      bigMapCtx.beginPath(); bigMapCtx.moveTo(p, 0); bigMapCtx.lineTo(p, hMap); bigMapCtx.stroke();
+      bigMapCtx.beginPath(); bigMapCtx.moveTo(0, p); bigMapCtx.lineTo(w, p); bigMapCtx.stroke();
+    }
+    var rx = cx + repairPos.x * scale, rz = cy + repairPos.z * scale;
+    bigMapCtx.font = '18px sans-serif';
+    bigMapCtx.textAlign = 'center';
+    bigMapCtx.textBaseline = 'middle';
+    bigMapCtx.fillText('🛞', rx, rz);
+
+    var gx = cx + gunShopPos.x * scale, gz = cy + gunShopPos.z * scale;
+    bigMapCtx.fillText('🔫', gx, gz);
+
+    var carX = cx + x * scale, carZ = cy + z * scale;
+    bigMapCtx.fillStyle = '#ef4444';
+    bigMapCtx.beginPath(); bigMapCtx.arc(carX, carZ, 6.5, 0, Math.PI * 2); bigMapCtx.fill();
+
+    var ppx = cx + (foot ? pl.x : x) * scale, ppz = cy + (foot ? pl.z : z) * scale;
+    var lookAng = (view === 1) ? ca : (foot ? pl.r : (h + camA));
+    var fovHalf = 0.48;
+    var coneLen = 88 * scale;
+    var grad = bigMapCtx.createRadialGradient(ppx, ppz, 2, ppx, ppz, coneLen);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.62)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
+    bigMapCtx.fillStyle = grad;
+    bigMapCtx.beginPath();
+    bigMapCtx.moveTo(ppx, ppz);
+    bigMapCtx.arc(ppx, ppz, coneLen, (Math.PI / 2 - lookAng) - fovHalf, (Math.PI / 2 - lookAng) + fovHalf);
+    bigMapCtx.closePath();
+    bigMapCtx.fill();
+
+    bigMapCtx.fillStyle = '#ffffff';
+    bigMapCtx.beginPath(); bigMapCtx.arc(ppx, ppz, 5.5, 0, Math.PI * 2); bigMapCtx.fill();
+  }
+
+  cam.position.set(x, 5, z - 9);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
